@@ -38,6 +38,7 @@ Copy-Item (Join-Path $root 'bridge.js')   $stage
 Copy-Item (Join-Path $root 'preload.js')  $stage
 Copy-Item (Join-Path $root 'treasure-weeks.js')    $stage
 Copy-Item (Join-Path $root 'treasure-schedule.js') $stage
+Copy-Item (Join-Path $root 'treasure-sync.js')     $stage
 cmd /c "npm.cmd i express --omit=dev --prefix `"$stage`"" | Out-Null
 node (Join-Path $root 'node_modules\@electron\asar\bin\asar.js') pack $stage (Join-Path $out 'resources\app.asar')
 

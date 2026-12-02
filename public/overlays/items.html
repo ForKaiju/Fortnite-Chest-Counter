@@ -86,16 +86,24 @@ function apply(d){
   paint();
 }
 
-// SSE first, 2s poll fallback for TikTok's buffering embedded browser
-let lastPushAt=0;
-const es=new EventSource('/events');
-es.addEventListener('state',e=>{lastPushAt=Date.now();apply(JSON.parse(e.data));});
-es.addEventListener('treasure',async()=>{try{apply(await(await fetch('/api/state')).json());}catch(e){}});
-setInterval(async()=>{
-  if(Date.now()-lastPushAt<4000) return;
-  try{ apply(await(await fetch('/api/state')).json()); }catch(e){}
-},2000);
-fetch('/api/state').then(r=>r.json()).then(apply).catch(()=>{});
+// Preview mode is fed by the panel over postMessage; standalone it keeps SSE
+// with the 2s poll fallback for TikTok's buffering embedded browser.
+const PREVIEW = new URLSearchParams(location.search).has('preview');
+if (PREVIEW) {
+  window.addEventListener('message',e=>{
+    if(e.data&&e.data.fctState) apply(e.data.fctState);
+  });
+} else {
+  let lastPushAt=0;
+  const es=new EventSource('/events');
+  es.addEventListener('state',e=>{lastPushAt=Date.now();apply(JSON.parse(e.data));});
+  es.addEventListener('treasure',async()=>{try{apply(await(await fetch('/api/state')).json());}catch(e){}});
+  setInterval(async()=>{
+    if(Date.now()-lastPushAt<4000) return;
+    try{ apply(await(await fetch('/api/state')).json()); }catch(e){}
+  },2000);
+  fetch('/api/state').then(r=>r.json()).then(apply).catch(()=>{});
+}
 </script>
 </body>
 </html>

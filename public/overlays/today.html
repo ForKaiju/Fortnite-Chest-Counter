@@ -78,23 +78,30 @@ function updateNum(v){
   numEl.textContent=v;lastVal=v;fitNum(numEl);
 }
 
-// SSE instant path + 2s poll fallback — TikTok's embedded browser buffers
-// event streams; the poll paints only when SSE has been silent, and
-// updateNum fires FX only when the value grew, so no double-fire.
-let lastPushAt = 0;
-const es=new EventSource('/events');
-es.addEventListener('state',e=>{
-  lastPushAt=Date.now();
-  const d=JSON.parse(e.data);
-  updateNum(d.today);
-});
-setInterval(async()=>{
-  if(Date.now()-lastPushAt<4000) return;
-  try{
-    const d=await(await fetch('/api/state')).json();
+// Preview mode takes its state from the panel over postMessage; standalone it
+// keeps the SSE instant path + 2s poll fallback (TikTok's embedded browser
+// buffers event streams). updateNum fires FX only when the value grew.
+const PREVIEW = new URLSearchParams(location.search).has('preview');
+if (PREVIEW) {
+  window.addEventListener('message',e=>{
+    if(e.data&&e.data.fctState) updateNum(e.data.fctState.today);
+  });
+} else {
+  let lastPushAt = 0;
+  const es=new EventSource('/events');
+  es.addEventListener('state',e=>{
+    lastPushAt=Date.now();
+    const d=JSON.parse(e.data);
     updateNum(d.today);
-  }catch(e){}
-},2000);
+  });
+  setInterval(async()=>{
+    if(Date.now()-lastPushAt<4000) return;
+    try{
+      const d=await(await fetch('/api/state')).json();
+      updateNum(d.today);
+    }catch(e){}
+  },2000);
+}
 </script>
 </body>
 </html>

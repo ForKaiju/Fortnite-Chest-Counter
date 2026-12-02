@@ -2,6 +2,29 @@
 
 All notable changes to Chest Counter are documented here.
 
+## [1.3.0] - 2026-12-02
+
+### Added
+- **Gun-broken chests count.** A chest destroyed from range never draws the *Search Chest* prompt, so the tap gate cannot see it, and the replay's destruction event cannot name the shooter. The app now captures your own desktop audio through a loopback device and matches the chest-open jingle against `public/assets/chest-open.mp3` — a short cross-correlation over two frequency bands — then counts a hit as a chest. A tap and the jingle for the same chest merge inside the existing 900 ms dedupe window, so nothing double-counts.
+- **Chest-break listener card** on the Live tab with a live level meter, a sensitivity slider (0.30–0.99, default 0.80), a **Test listener** pass that plays the jingle and reports whether the matcher caught it, and a **Listen for chest breaks** switch. Sound detection is on by default in the desktop app; in a plain browser the card says *desktop app only*, because screen capture there would put a picker in front of the user.
+- **Live treasure odds.** The Treasure tab pulls Epic's printed per-chest rates from `fortnite.bot/treasure` at boot and every six hours, and the **Refresh** button forces a pull on demand. The card shows where the numbers came from (`fortnite.bot` / `built-in odds`), when they were last synced, and turns the tag red when a pull fails — the built-in table takes over silently, so the odds never blank out. The Treasure Hour multipliers come from the same table, so a reworked boost trio updates the panel and the overlays together.
+- **Overlay previews.** The Overlays tab renders all five overlays live, at their exact capture size, scaled to the panel column over a transparency checkerboard. **Pop out** opens the real frameless window; nothing on the card is a mock-up. Embedded previews are fed by the panel over `postMessage` (`/overlay/x?preview=1`), so five previews do not hold five event streams open.
+- `POST /api/treasure/refresh` — loopback-only pull trigger for the Refresh button.
+- `docs/` screenshots refreshed for the new panel.
+
+### Changed
+- **The panel is rebuilt.** A 64 px icon rail runs the tabs, the content column scrolls, the counter is a hero card, the sensors sit in a 3-up grid, the switches are one row each, and the tuning sliders fold into a collapsed block. `public/index.html` is markup only; styles moved to `public/app.css`, panel logic to `public/app.js`, and the loopback matcher lives in `public/audio-detect.js`.
+- **Replay stats are honest.** The Replays tab now shows *opened*, *added by audit* and *matches*. `ownBroken` was the chest actor's despawn, which also happens on a normal loot, so it is no longer presented as "broken open".
+- `lastSource` on the state feed names the listener that produced the last count: `key`, `audio`, `panel`, `manual` or `replay`.
+- `main.js` grants the renderer `media` / `display-capture` / `audioCapture` permissions and answers `getDisplayMedia` with a loopback audio source; the renderer falls back to the legacy `chromeMediaSource: 'desktop'` constraint on builds that do not implement `setDisplayMediaRequestHandler`. The captured stream is routed into a zero-gain sink so the app never echoes your desktop audio back to the speakers.
+
+### Fixed
+- The count sound marks itself as self-play before it starts, so the panel's own jingle can never re-trigger the break listener.
+- The panel window keeps rendering at full rate while minimised (`backgroundThrottling: false`), so previews and meters stay live behind the game.
+
+### Security
+- The audio listener reads desktop loopback only; no game handle, no injection, no input automation. The server stays bound to `127.0.0.1` and the tunnel allowlist is unchanged, so the new write endpoint is unreachable through the public link.
+
 ## [1.2.1] - 2026-11-17
 
 ### Changed

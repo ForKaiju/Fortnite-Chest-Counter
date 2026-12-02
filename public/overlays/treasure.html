@@ -108,18 +108,25 @@ function apply(d){
   paint();
 }
 
-// SSE is instant; TikTok's embedded browser buffers event streams, so the 2s
-// poll fallback keeps the countdown alive there too. The clock ticks locally
-// every second either way — no server round trip per second.
-let lastPushAt=0;
-const es=new EventSource('/events');
-es.addEventListener('state',e=>{lastPushAt=Date.now();apply(JSON.parse(e.data));});
-setInterval(async()=>{
-  if(Date.now()-lastPushAt<4000) return;
-  try{ apply(await (await fetch('/api/state')).json()); }catch(e){}
-},2000);
+// Preview mode is fed by the panel over postMessage; standalone it keeps SSE
+// plus the 2s poll fallback for TikTok's buffering embedded browser. The clock
+// ticks locally every second either way — no server round trip per second.
+const PREVIEW = new URLSearchParams(location.search).has('preview');
+if (PREVIEW) {
+  window.addEventListener('message',e=>{
+    if(e.data&&e.data.fctState) apply(e.data.fctState);
+  });
+} else {
+  let lastPushAt=0;
+  const es=new EventSource('/events');
+  es.addEventListener('state',e=>{lastPushAt=Date.now();apply(JSON.parse(e.data));});
+  setInterval(async()=>{
+    if(Date.now()-lastPushAt<4000) return;
+    try{ apply(await (await fetch('/api/state')).json()); }catch(e){}
+  },2000);
+  fetch('/api/state').then(r=>r.json()).then(apply).catch(()=>{});
+}
 setInterval(paint,1000);
-fetch('/api/state').then(r=>r.json()).then(apply).catch(()=>{});
 </script>
 </body>
 </html>

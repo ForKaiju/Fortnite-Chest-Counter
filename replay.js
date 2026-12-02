@@ -336,6 +336,10 @@ function status() {
     matches: history.length,
     totalOwn: history.reduce((a, h) => a + (h.ownChests || 0), 0),
     totalMate: history.reduce((a, h) => a + (h.mateChests || 0), 0),
+    // chests the audit had to add because no live signal saw them
+    totalAdded: history.reduce((a, h) => a + (h.added || 0), 0),
+    // kept for older panels: bDestroyed is the chest actor's despawn, which
+    // happens on a normal loot too, so this is not a "broken open" count
     totalOwnBroken: history.reduce((a, h) => a + (h.ownBroken || 0), 0),
     history: history.slice(-30).reverse(),
   };

@@ -10,9 +10,9 @@
 
 <img src="docs/overlay.png" alt="Total chests overlay" height="150">&nbsp;&nbsp;&nbsp;&nbsp;<img src="docs/overlay-items.png" alt="Treasure items overlay" height="280">
 
-[**⬇ Download Chest-Counter-1.2.1-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
+[**⬇ Download Chest-Counter-1.3.0-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
 
-<sub>Prefer the plain folder? [`Chest-Counter-1.2.1-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.2.1-source.zip`](../../releases/latest)</sub>
+<sub>Prefer the plain folder? [`Chest-Counter-1.3.0-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.3.0-source.zip`](../../releases/latest)</sub>
 
 </div>
 
@@ -24,15 +24,16 @@ Chest Counter counts the chests you open as you open them, keeps a running total
 
 ## How it works (and why it is safe)
 
-Three read-only sources, no game client access:
+Four read-only sources, no game client access:
 
 - ✅ **Your interact key.** A listen-only low-level keyboard hook sees the key you bound to *interact* going down and up. It never sends input, never presses anything, never automates play.
 - ✅ **A small screenshot of the interact prompt.** Windows OCR checks whether *Search Chest* is on screen, so a key press only counts when a chest is really in range. A press while you are just looting a floor counts nothing.
 - ✅ **A small screenshot of the prize reveal.** When a Pirate Treasure banner names what you won, the same OCR pass reads it and marks that tier Found for you — the reset, the gold row and the jackpot banner all fire as if you had clicked the button.
 - ✅ **The replay files Fortnite writes.** After each match the `.replay` file in `%LOCALAPPDATA%\FortniteGame\Saved\Demos` is parsed in a separate process, read-only, and only the chests the live counter missed are added.
+- ✅ **The chest-open sound from your own desktop audio.** A chest shot from range never shows the prompt, so the tap gate cannot see it and the replay cannot name who broke it. The app captures desktop audio through a loopback device (the same thing OBS records) and matches the game's chest-break jingle against a bundled copy, so those chests count too.
 - ✅ **No access to the game's memory.** Nothing is read from, written to, or injected into the Fortnite process. There is no `OpenProcess`, no DLL, no driver, no overlay injection.
 - ✅ **No input automation.** The hook is a listener. It cannot move your mouse or press a key.
-- ✅ **Nothing is sent anywhere.** No account, no login, no telemetry, no analytics. The only outbound requests are the prize artwork and — only if you switch the TikTok bridge on — the tunnel helper.
+- ✅ **Nothing is sent anywhere.** No account, no login, no telemetry, no analytics. The only outbound requests are the prize artwork, the public treasure-odds page, and — only if you switch the TikTok bridge on — the tunnel helper.
 - ✅ **The local server is closed to your network.** It binds `127.0.0.1` only. Your phone, your friends and the rest of the LAN cannot reach it.
 
 > [!IMPORTANT]
@@ -42,10 +43,10 @@ Because the replay is only complete when the match ends, the post-match audit la
 
 ## Getting started
 
-1. Download **[`Chest-Counter-1.2.1-win-x64-portable.exe`](../../releases/latest)** and run it. That is the whole setup: the first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
+1. Download **[`Chest-Counter-1.3.0-win-x64-portable.exe`](../../releases/latest)** and run it. That is the whole setup: the first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
    > Windows may show *"Windows protected your PC"* because the exe is not signed. Click *More info → Run anyway*.
    >
-   > Prefer your own folder? Download **[`Chest-Counter-1.2.1-win-x64.zip`](../../releases/latest)** and unzip it anywhere writable — Desktop, Documents, a folder of your own — then run **`Chest Counter.exe`** from inside it.
+   > Prefer your own folder? Download **[`Chest-Counter-1.3.0-win-x64.zip`](../../releases/latest)** and unzip it anywhere writable — Desktop, Documents, a folder of your own — then run **`Chest Counter.exe`** from inside it.
 2. Turn on replays in Fortnite (see above).
 3. The panel opens on the **Live** tab. The key listener and the prompt gate are already on.
 4. Leave it running while you play. It lives in the system tray — closing the window does not stop the counter.
@@ -59,10 +60,10 @@ Because the replay is only complete when the match ends, the post-match audit la
 
 Five tabs: **Live**, **Treasure**, **Replays**, **Overlays** and **Settings**. The header shows whether the listener is on and which app has focus.
 
-- **Live**: total chests, today's chests, chest detection state, and the count sound.
-- **Treasure**: chests since your last drop for every reward tier, the next Treasure Hour with a countdown, and the weekly prize crews. **Read Prize Banner** marks a tier the moment the reveal names it.
+- **Live**: total chests, today's chests, chest detection state, the chest-break listener with its level meter and sensitivity, and the count sound.
+- **Treasure**: chests since your last drop for every reward tier with live odds from `fortnite.bot/treasure`, the next Treasure Hour with a countdown, and the weekly prize crews. **Read Prize Banner** marks a tier the moment the reveal names it.
 - **Replays**: every finished match, parsed, with the live-versus-replay audit.
-- **Overlays**: the browser-source URLs, their exact pixel sizes, and the TikTok bridge.
+- **Overlays**: live previews of all five overlays at capture size, the browser-source URLs, their exact pixel sizes, and the TikTok bridge.
 - **Settings**: manual control of the counters.
 
 ### Chest Detection
@@ -70,13 +71,14 @@ Five tabs: **Live**, **Treasure**, **Replays**, **Overlays** and **Settings**. T
 A press counts when three things line up: the key is your bound interact key, the press is inside the **tap window** (80–900 ms by default), and the chest prompt was on screen. Presses longer than the window are ignored, so holding a key for a loot menu never counts.
 
 - **Duplicate merge window** (900 ms) folds a double-tap on one chest into a single chest.
-- **Count sound** plays the chest-open sound on every count, off by default.
+- **Listen for chest breaks** catches the chests no tap can: shot from range, they break without a prompt. The listener watches your desktop audio over loopback, matches the chest-break jingle against `assets/chest-open.mp3` in two frequency bands, and counts a hit. The **sensitivity** slider (0.30–0.99, default 0.80) sets how close a match has to be; **Test listener** plays the jingle once and reports whether the matcher caught it.
+- **Count sound** plays the chest-open sound on every count, off by default. The panel marks its own playback as self-play, so the count sound never re-triggers the break listener.
 
 <p align="center"><img src="docs/chances.png" alt="Treasure tab" width="620"></p>
 
 ## The overlays
 
-All five are plain pages on `http://localhost:3333`, drawn at exactly the size below and transparent by default.
+All five are plain pages on `http://localhost:3333`, drawn at exactly the size below and transparent by default. The **Overlays** tab shows each one live at that size, updating with your counters as you play — **Pop out** opens the real frameless window, and what the card shows is exactly what OBS samples.
 
 | Overlay | URL | Size |
 |---|---|---|
@@ -111,7 +113,7 @@ Keep the aspect ratio and scale both axes by the same factor. Doubling is always
 
 ## Treasures
 
-Chests are tallied since your last drop for each tier, using Epic's published per-chest odds:
+Chests are tallied since your last drop for each tier, using Epic's published per-chest odds. The app pulls that table from **[`fortnite.bot/treasure`](https://fortnite.bot/treasure)** when it starts and every six hours, and the **Refresh** button on the Treasure tab forces a pull on demand — the tag above the table says where the current numbers came from and when they were synced. If the site cannot be reached, the built-in table below takes over and the tag says so.
 
 | Reward | Base odds | Treasure Hour |
 |---|---|---|
@@ -143,6 +145,7 @@ Everything is stored in `%APPDATA%\Chest Counter`:
 | `treasure.json` | Your per-tier counters and what you have marked as found. |
 | `config.json` | Your settings — keybind, windows, sound, bridge. |
 | `replay-history.json` | Every match already audited, so nothing is counted twice. |
+| `treasure-odds.json` | The last good treasure-odds pull, so a cold start works offline. |
 | `images\` | Cached prize artwork. |
 | `cloudflared.exe` | The tunnel helper, only if you used the TikTok bridge. |
 
@@ -152,7 +155,9 @@ The folder survives upgrades. Delete it to start clean, or keep just `counts.jso
 
 **Nothing is counted.** Check that the listener switch is on, that the keybind matches your in-game interact key, and that the chest prompt gate is on. If the prompt is not detected, taps are ignored by design.
 
-**Does it read the game's memory or inject anything?** No. A keyboard listener, an OCR check of a screen region, and replay files on disk. Nothing touches the Fortnite process.
+**Does it read the game's memory or inject anything?** No. A keyboard listener, an OCR check of a screen region, replay files on disk and your own desktop audio over a loopback capture. Nothing touches the Fortnite process.
+
+**Do chests I shoot count?** Yes, in the desktop app: the break listener hears the chest-open jingle through loopback audio and counts it. It needs the game's audio coming out of the same machine (speakers or headphones) and the **Listen for chest breaks** switch on. If your audio runs through a capture card or another PC, use the tap counter and replays instead.
 
 **Are ammo boxes counted?** No. Chests only. The replay audit counts chests opened, not ammo boxes or floor loot.
 
@@ -174,7 +179,7 @@ The folder survives upgrades. Delete it to start clean, or keep just `counts.jso
 
 Needs **Node.js 18+**. Two ways in:
 
-- **[`Chest-Counter-1.2.1-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
+- **[`Chest-Counter-1.3.0-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
 - `git clone https://github.com/ForKaiju/Fortnite-Chest-Counter` — same thing, plus history.
 
 ```bash

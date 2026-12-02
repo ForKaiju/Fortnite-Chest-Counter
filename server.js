@@ -4,6 +4,7 @@ const fs      = require('fs');
 
 const schedule = require('./treasure-schedule');
 const { WEEKS: TREASURE_WEEKS, currentWeek } = require('./treasure-weeks');
+const treasureSync = require('./treasure-sync');
 
 const app  = express();
 const PORT = 3333;
@@ -20,6 +21,11 @@ const PUBLIC_DIR = path.join(BASE, 'public');
 // repo ships no Epic assets and overlays work offline after the first look
 const IMG_DIR = path.join(DATA_DIR, 'images');
 const IMG_CDN = 'https://cdn.fortnite.bot/s43treasure/';
+
+// live per-chest odds from fortnite.bot/treasure: cache lives beside the user's
+// counts, the boot pull is background so the panel renders instantly
+treasureSync.init(DATA_DIR);
+treasureSync.start();
 
 function loadCounts() {
   try {
@@ -43,6 +49,8 @@ function saveCounts() {
 let counts  = loadCounts();
 let clients = [];
 let lastBumpAt = 0;
+// which listener produced the last accepted count: key | audio | panel | manual | replay
+let lastBumpSource = 'key';
 // audio spike + key tap on the same chest = one count; adjustable from panel
 let dedupeMs = 900;
 
@@ -186,12 +194,18 @@ function treasureState() {
     return hit ? hit.img : null;
   };
   return TREASURE_ITEMS.map(it => {
-    const odds = it.boost && hourActive() ? it.odds / it.boost : it.odds;
+    // the scraped table wins when it has this tier; the built-in row is the
+    // fallback so a failed pull never blanks a prize
+    const live = treasureSync.oddsFor(it.id);
+    const base = live ? live.base : it.odds;
+    const boost = live && live.boost ? live.boost : it.boost;
+    const odds = boost && hourActive() ? base / boost : base;
     // geometric: after n dry chests, expected remaining = 1/p - n
     const expectedLeft = Math.round(odds - treasure.chestsSince[it.id]);
     return {
-      id: it.id, name: it.name, short: it.short, odds: Math.round(odds), base: it.odds,
-      boost: it.boost || null,
+      id: it.id, name: it.name, short: it.short, odds: Math.round(odds), base,
+      boost: boost || null,
+      live: !!live,
       repeatable: !!it.repeatable,
       chestsSince: treasure.chestsSince[it.id],
       foundCount: treasure.foundCount[it.id] || 0,
@@ -224,6 +238,7 @@ function fullState() {
   return {
     total: counts.total, today: counts.today, date: counts.date,
     chestsHour: chestsPerHour(),
+    lastSource: lastBumpSource,
     autoFound,
     treasureHour: hourActive(now), manualHour: treasureHour,
     scheduledHour: !!(info && info.live && info.source === 'schedule'),
@@ -238,6 +253,7 @@ function fullState() {
     })),
     week: { n: week ? week.n : null, name: week ? week.name : null, weeks: TREASURE_WEEKS },
     treasure: treasureState(),
+    odds: treasureSync.status(),
   };
 }
 
@@ -284,8 +300,14 @@ app.get('/api/config', (req, res) => res.json({ dedupeMs, treasureHour }));
 
 app.post('/api/bump',   (req, res) => {
   const now = Date.now();
-  if (now - lastBumpAt < dedupeMs) { res.json(counts); return; } // duplicate signal merged
+  // which listener saw it: key listener, loopback audio, the panel itself, or
+  // the replay audit. Dedupe merges the two live signals for one chest, so the
+  // first one to arrive keeps the credit.
+  const raw = (req.body && req.body.source) || 'key';
+  const source = /^(key|audio|panel|manual|replay)$/.test(raw) ? raw : 'key';
+  if (now - lastBumpAt < dedupeMs) { res.json({ ...counts, merged: true, source }); return; }
   lastBumpAt = now;
+  lastBumpSource = source;
   counts.total++; counts.today++; counts.date=new Date().toDateString(); saveCounts(); broadcast('state',fullState()); res.json(counts);
   // every counted chest advances the treasure hunt
   pushBumpTime(now);
@@ -326,6 +348,13 @@ app.post('/api/treasure/reset', (req, res) => {
   saveTreasure();
   broadcast('state', fullState());
   res.json({ ok: true });
+});
+// force a fresh pull from fortnite.bot/treasure (the panel's Refresh button);
+// the response carries the new status so the tag updates even on the tunnel
+app.post('/api/treasure/refresh', async (req, res) => {
+  const status = await treasureSync.refresh();
+  broadcast('state', fullState());
+  res.json(status);
 });
 app.post('/api/set',    (req, res) => { const{field,value}=req.body; if(field==='total')counts.total=Math.max(0,parseInt(value)||0); if(field==='today')counts.today=Math.max(0,parseInt(value)||0); saveCounts(); broadcast('state',fullState()); res.json(counts); });
 app.post('/api/adjust', (req, res) => { const v=parseInt(req.body.amount)||0; counts.total=Math.max(0,counts.total+v); counts.today=Math.max(0,counts.today+v); saveCounts(); broadcast('state',fullState()); res.json(counts); });

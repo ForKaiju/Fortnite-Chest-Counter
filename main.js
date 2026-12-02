@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, ipcMain, session } = require('electron');
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
@@ -131,6 +131,8 @@ const CONFIG_DEFAULTS = {
   dedupeMs: 900,  // merge duplicate signals (audio + key) on one chest
   sfxOn: false, sfxVol: 60,
   promptGate: true, // count E only when the on-screen chest prompt is live
+  soundDetect: true, // loopback listener: counts chests broken without the prompt (gunfire, pickaxe)
+  audioSens: 0.80,  // correlation threshold for the chest break jingle, 0.30-0.99
   // where the prize reveal banner lands, as fractions of the virtual screen —
   // the centred band the banner occupies, not a whole-screen sweep
   prizeRegion: { x: 0.24, y: 0.28, w: 0.52, h: 0.44 },
@@ -183,7 +185,11 @@ function postTreasureAuto(text) {
 }
 
 function bumpCount() {
-  fetch(`http://localhost:${PORT}/api/bump`, { method: 'POST' }).catch(() => {});
+  fetch(`http://localhost:${PORT}/api/bump`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source: 'key' }),
+  }).catch(() => {});
 }
 
 // ── TikTok bridge (bridge.js — cloudflared quick tunnel) ──
@@ -349,6 +355,10 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      // The audio listener runs an AudioWorklet-style ScriptProcessor in this
+      // page. Chromium throttles hidden windows, which would drop the loopback
+      // graph the moment the panel is minimised — keep the page hot.
+      backgroundThrottling: false,
     },
   });
 
@@ -409,9 +419,38 @@ function openOverlayWindow(type) {
   ow.setAlwaysOnTop(true, 'screen-saver');
 }
 
-// Desktop-audio loopback is gone: nothing in the app captures the screen or the
-// system audio mix any more. Detection is the key listener plus the on-screen
-// prompt watcher — both read-only — and the replay audit.
+// ── chest-break audio (desktop loopback) ────────────────────────────────────
+// A chest destroyed by gunfire never draws the "Search Chest" prompt, so the
+// OCR gate cannot see it. What it does do is play the chest-open jingle, and
+// that jingle is identical whether the chest was tapped, shot or swung open.
+// The panel captures this machine's playback mix through Chromium's desktop
+// loopback (the same mechanism OBS uses for "desktop audio") and correlates it
+// against the bundled jingle. Listen-only: no memory read, no injection, no
+// input automation, nothing written to the game.
+//
+// Electron needs two things before the renderer may open that stream: a
+// permission answer, and a display-media handler that returns loopback audio
+// instead of a picker the user cannot see behind the game.
+function enableAudioCapture() {
+  const ses = session.defaultSession;
+
+  ses.setPermissionRequestHandler((wc, permission, callback) => {
+    callback(permission === 'media' || permission === 'display-capture' || permission === 'audioCapture');
+  });
+  ses.setPermissionCheckHandler((wc, permission) =>
+    permission === 'media' || permission === 'display-capture' || permission === 'audioCapture');
+
+  try {
+    ses.setDisplayMediaRequestHandler((request, callback) => {
+      // audio only — the renderer drops any video track it is handed
+      callback({ audio: 'loopback' });
+    }, { useSystemPicker: false });
+  } catch (e) {
+    // Electron without loopback support: the renderer falls back to
+    // chromeMediaSource: 'desktop' constraints, already allowed above.
+  }
+}
+
 ipcMain.handle('keyhook-toggle', (e, on) => {
   if (on) startKeyHook(); else stopKeyHook();
   return { want: hookWant, up: hookUp };
@@ -447,6 +486,7 @@ ipcMain.handle('update-config', (e, patch) => {
     if (k === 'tapMax' && patch[k] > 6000) continue;
     if (k === 'holdMs' && (patch[k] < 500 || patch[k] > 30000)) continue;
     if (k === 'dedupeMs' && (patch[k] < 0 || patch[k] > 5000)) continue;
+    if (k === 'audioSens' && (patch[k] < 0.3 || patch[k] > 0.99)) continue;
     if (k === 'keyName' && (typeof patch[k] !== 'string' || patch[k].length > 20)) continue;
     config[k] = patch[k];
   }
@@ -475,13 +515,14 @@ if (!gotLock) {
 app.whenReady().then(() => {
   if (!gotLock) return; // second instance: it quits, never starts a server
   migrateLegacyData();
+  enableAudioCapture(); // loopback permission + handler, before the panel loads
   startServer();
   waitForServer(() => {
     createWindow();
     createTray();
-    pushConfig(); // server up — hand it dedupeMs
+    pushConfig(); // server up - hand it dedupeMs
     spawnProbe(); // screen watcher for the chest-prompt gate
-    startKeyHook(); // listener lives in the main process — sees keys while Fortnite is focused
+    startKeyHook(); // listener lives in the main process - sees keys while Fortnite is focused
     if (config.tunnelOn) bridge.enable(); // TikTok Add link wants a public https URL
   });
 });
