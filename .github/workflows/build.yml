@@ -28,11 +28,6 @@ jobs:
           name: chest-counter-win-x64
           path: release/*.zip
 
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release/*.zip
-          body_path: RELEASE_NOTES.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Releases are cut by hand (portable exe + source zip + SHA256SUMS), so CI
+      # stops at the artifact. Attaching here would overwrite the released zip
+      # with a fresh build and break the published checksums.
