@@ -38,10 +38,8 @@ function migrateLegacyData() {
 
 // ── settings (persisted so tray-only state matches) ──
 // The detector has no settings: replays are read from disk, always on. What is
-// left is the panel's own sound and the opt-in TikTok bridge.
+// left is the opt-in TikTok bridge.
 const CONFIG_DEFAULTS = {
-  sfxOn: false,
-  sfxVol: 60,
   tunnelOn: false,  // TikTok bridge (cloudflared) — opt-in, it puts overlays on a public URL
 };
 function configPath() {
@@ -194,14 +192,13 @@ ipcMain.handle('tunnel-state', () => bridge.status());
 
 ipcMain.handle('get-config', () => ({ ...config }));
 
-// Type-checked settings patch: only the panel's sound and the bridge opt-in.
+// Type-checked settings patch: only the bridge opt-in.
 ipcMain.handle('update-config', (e, patch) => {
   if (typeof patch !== 'object' || patch === null) return { ...config };
   for (const k of Object.keys(CONFIG_DEFAULTS)) {
     if (!(k in patch) || typeof patch[k] !== typeof CONFIG_DEFAULTS[k]) continue;
     if (typeof patch[k] === 'number' && !Number.isFinite(patch[k])) continue;
-    if (k === 'sfxVol') config[k] = Math.min(100, Math.max(0, patch[k] | 0));
-    else config[k] = patch[k];
+    config[k] = patch[k];
   }
   saveConfig();
   return { ...config };

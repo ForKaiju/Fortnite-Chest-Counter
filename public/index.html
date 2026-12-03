@@ -26,13 +26,6 @@
       </svg>
       <span>Treasure</span>
     </button>
-    <button data-tab="replays" title="Replays">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 6h16M4 12h16M4 18h10"/>
-      </svg>
-      <span>Replays</span>
-      <i class="badge-dot" id="dotReplays"></i>
-    </button>
     <button data-tab="overlays" title="Overlays">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>
@@ -114,27 +107,6 @@
         <div class="note mt10">Fortnite writes a <code>.replay</code> after every match. The file is parsed in a separate process and every chest the recording player opened or broke is added once — no other detector runs.</div>
       </div>
 
-      <!-- count sound -->
-      <div class="card">
-        <div class="card-head"><h2>Count sound</h2><span class="tag" id="sfxTag">off</span></div>
-        <div class="rowlist">
-          <div class="row">
-            <div class="r-text">
-              <div class="r-title">Play the chest-open sound on every count</div>
-              <div class="r-desc" id="sfxStatus">Panel only — it never reaches the game</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="sfxSwitch" onchange="onSlider('sfxOn',this)"><span class="track"></span></label>
-          </div>
-        </div>
-        <div class="range-row mt10">
-          <div class="range-top"><span class="r-lab">Volume</span><span class="r-val" id="sfxVolVal">60%</span></div>
-          <input type="range" id="sfxVolSlider" min="0" max="100" step="5" value="60" oninput="onSlider('sfxVol',this)">
-        </div>
-        <div class="hstack mt8">
-          <button class="btn sm" onclick="testSfx()">Test sound</button>
-        </div>
-      </div>
-
     </section>
 
     <!-- ══ TREASURE ══════════════════════════════════════════════════ -->
@@ -203,35 +175,6 @@
         <div class="card-head"><h2>Treasure hunters</h2><span class="sub" id="weekNow">—</span></div>
         <div class="list" id="weekList" style="max-height:none;gap:6px;"></div>
         <div class="note mt10">Each week rings in a new crew. Prizes rotate when the week flips (Sunday 2 AM ET / 7 AM UTC); weeks 4–5 unlock as Epic ships them.</div>
-      </div>
-
-    </section>
-
-    <!-- ══ REPLAYS ═══════════════════════════════════════════════════ -->
-    <section class="tabpane" id="tab-replays">
-
-      <div class="card">
-        <div class="card-head">
-          <h2>Replay audit</h2>
-          <span class="tag" id="replayBadge2">off</span>
-          <button class="btn sm" onclick="rescan(this)">Rescan</button>
-        </div>
-        <div class="rowlist">
-          <div class="row">
-            <div class="r-text">
-              <div class="r-title" id="replayStatus2">Looking for the replay folder…</div>
-              <div class="r-desc" id="replayFolder2">Reads the <code>.replay</code> Fortnite writes after each match — no game access</div>
-            </div>
-            <i class="dot" id="replayDot2"></i>
-          </div>
-        </div>
-        <div class="trio mt10">
-          <div><b id="rpOwn2">0</b><span>chests counted</span></div>
-          <div><b class="blue" id="rpMatches2">0</b><span>matches</span></div>
-          <div><b class="green" id="rpAvg2">0</b><span>per match</span></div>
-        </div>
-        <div class="list mt10" id="replayList2"></div>
-        <div class="note mt10">A chest counts once: the search it carried, or the destruction the replay can attribute to you. <b>Rescan</b> re-reads the folder for files the watcher has not parsed yet — a match still being written is picked up on the next pass.</div>
       </div>
 
     </section>

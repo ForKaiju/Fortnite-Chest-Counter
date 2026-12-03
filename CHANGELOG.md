@@ -2,6 +2,16 @@
 
 All notable changes to Chest Counter are documented here.
 
+## [1.4.1] - 2026-12-03
+
+### Changed
+- **One replay panel.** The Replays tab is gone — its full audit card repeated the Live tab's watcher. The Live tab keeps the watcher, the **Rescan** button, the last five matches and the chests/matches/per-match trio.
+- **The count sound is gone.** The sound card, `public/assets/chest-open.mp3`, the `sfxOn` / `sfxVol` settings and the playback on every count are removed. `config.json` now stores only `tunnelOn`.
+
+### Fixed
+- The rail brand icon keeps its aspect ratio (36 px wide, height auto) instead of being squeezed into a 34 × 34 square.
+- `package-lock.json` carried two dependency entries whose `version` had drifted from their resolved tarball (`es-errors`, `get-intrinsic`); both are back on 1.3.0.
+
 ## [1.4.0] - 2026-12-03
 
 ### Changed

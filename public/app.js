@@ -11,25 +11,13 @@
 
 // ── config ──────────────────────────────────────────────────────────────────
 
-const CFG = { sfxOn: false, sfxVol: 60, tunnelOn: false };
-
 const api = window.electronAPI || null;
-
-function getConfig() {
-  if (!api) return Promise.resolve({ ...CFG });
-  return api.getConfig().then((c) => Object.assign(CFG, c)).catch(() => ({ ...CFG }));
-}
-
-function saveConfig(patch) {
-  if (!api) return Promise.resolve({ ...CFG });
-  return api.updateConfig(patch).then((c) => Object.assign(CFG, c)).catch(() => ({ ...CFG }));
-}
 
 const $ = (id) => document.getElementById(id);
 
 // ── tabs ────────────────────────────────────────────────────────────────────
 
-const TABS = ['live', 'treasure', 'replays', 'overlays', 'settings'];
+const TABS = ['live', 'treasure', 'overlays', 'settings'];
 
 function switchTab(name) {
   if (!TABS.includes(name)) name = 'live';
@@ -58,27 +46,6 @@ function toast(msg, cls) {
   t.className = 'show ' + (cls || '');
   clearTimeout(t._h);
   t._h = setTimeout(() => { t.className = ''; }, 2400);
-}
-
-// ── count sound ─────────────────────────────────────────────────────────────
-
-const sfxAudio = new Audio('/assets/chest-open.mp3');
-sfxAudio.preload = 'auto';
-
-function playSfx() {
-  if (!CFG.sfxOn) return;
-  try {
-    sfxAudio.volume = Math.min(1, CFG.sfxVol / 100);
-    sfxAudio.currentTime = 0;
-    sfxAudio.play().catch(() => {});
-  } catch (e) { /* autoplay policy: the next click will unlock it */ }
-}
-
-function testSfx() {
-  const keep = CFG.sfxOn;
-  CFG.sfxOn = true;
-  playSfx();
-  CFG.sfxOn = keep;
 }
 
 // ── counters + hero animation ───────────────────────────────────────────────
@@ -138,7 +105,6 @@ function updateCounters(d) {
   if (grew) {
     bumpOnce(total);
     fireChest();
-    playSfx();
   }
   lastTotal = d.total ?? 0;
   lastToday = d.today ?? 0;
@@ -167,7 +133,6 @@ function showJackpot(title, sub) {
     conf.appendChild(p);
   }
   jp.classList.add('show');
-  playSfx();
   setTimeout(() => jp.classList.remove('show'), 4200);
 }
 
@@ -553,28 +518,6 @@ function paintRange(el) {
   el.style.setProperty('--fill', Math.max(0, Math.min(100, pct)) + '%');
 }
 
-const debounce = {};
-function onSlider(key, el) {
-  const val = key === 'sfxOn' ? el.checked : parseInt(el.value, 10);
-
-  const labels = { sfxVol: ['sfxVolVal', val + '%'] };
-  const lab = labels[key];
-  if (lab) { const el2 = $(lab[0]); if (el2) el2.textContent = lab[1]; }
-
-  paintRange(el);
-  CFG[key] = val;
-  if (key === 'sfxOn' || key === 'sfxVol') {
-    const tag = $('sfxTag');
-    if (tag) {
-      tag.textContent = CFG.sfxOn ? CFG.sfxVol + '%' : 'off';
-      tag.className = 'tag' + (CFG.sfxOn ? ' green' : '');
-    }
-  }
-
-  clearTimeout(debounce[key]);
-  debounce[key] = setTimeout(() => saveConfig({ [key]: val }), 220);
-}
-
 // ── replays ─────────────────────────────────────────────────────────────────
 // Every panel surface that reports the counter is fed from one place: the
 // state frame carries a `replay` summary, and /api/replays carries the match
@@ -603,22 +546,18 @@ function renderReplaySummary(r) {
     el.className = 'tag' + (watching ? (fails ? ' red' : ' gold') : ' red');
   };
   setBadge('replayBadge');
-  setBadge('replayBadge2');
 
   const setDot = (id) => {
     const el = $(id);
     if (el) el.className = 'dot' + (watching ? (fails ? ' error' : ' on') : ' error');
   };
   setDot('replayDot');
-  setDot('replayDot2');
 
   const statusText = watching
     ? 'Watching Fortnite\\Saved\\Demos — parses after each match ends'
     : 'Replay folder not found — turn replays on in Fortnite settings';
-  for (const id of ['replayStatus', 'replayStatus2']) {
-    const el = $(id);
-    if (el) el.textContent = statusText;
-  }
+  const status = $('replayStatus');
+  if (status) status.textContent = statusText;
   if (r.folder) {
     const f = $('replayFolder');
     if (f) f.textContent = r.folder;
@@ -626,19 +565,11 @@ function renderReplaySummary(r) {
 
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   set('rpOwn', chests);
-  set('rpOwn2', chests);
   set('rpMatches', matches);
-  set('rpMatches2', matches);
   set('rpAvg', avg);
-  set('rpAvg2', avg);
   set('numAvg', avg);
   set('numMatches', matches);
   set('numLast', r.lastMatchAt ? agoShort(r.lastMatchAt) : '—');
-
-  const tabDot = $('dotReplays');
-  if (tabDot) tabDot.style.display = fails ? 'block' : 'none';
-  const navBtn = document.querySelector('#railNav button[data-tab="replays"]');
-  if (navBtn) navBtn.classList.toggle('alert', !!fails);
 }
 
 function renderReplayList(st) {
@@ -659,10 +590,8 @@ function renderReplayList(st) {
       ' replay' + (fails > 1 ? 's' : '') + ' unreadable</span><span class="right">retrying</span></div>'
     : '';
   const html = rows + failRow;
-  for (const id of ['replayList', 'replayList2']) {
-    const el = $(id);
-    if (el) el.innerHTML = html;
-  }
+  const el = $('replayList');
+  if (el) el.innerHTML = html;
 }
 
 async function loadReplays() {
@@ -880,21 +809,6 @@ function flashConf(id) {
   setTimeout(() => el.classList.remove('show'), 1500);
 }
 
-// ── config → UI ─────────────────────────────────────────────────────────────
-
-function syncConfigUI() {
-  const set = (id, v) => { const el = $(id); if (el) { el.value = v; paintRange(el); } };
-  set('sfxVolSlider', CFG.sfxVol);
-
-  const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-  txt('sfxVolVal', CFG.sfxVol + '%');
-
-  const sfx = $('sfxSwitch');
-  if (sfx) sfx.checked = !!CFG.sfxOn;
-  const sfxTag = $('sfxTag');
-  if (sfxTag) { sfxTag.textContent = CFG.sfxOn ? CFG.sfxVol + '%' : 'off'; sfxTag.className = 'tag' + (CFG.sfxOn ? ' green' : ''); }
-}
-
 // ── SSE ─────────────────────────────────────────────────────────────────────
 
 // last state frame, replayed into every overlay preview iframe when it loads
@@ -948,14 +862,6 @@ es.onerror = () => {
 // ── boot ────────────────────────────────────────────────────────────────────
 
 (async function boot() {
-  await getConfig();
-  syncConfigUI();
-
-  const sfxSwitch = $('sfxSwitch');
-  if (sfxSwitch) {
-    sfxSwitch.addEventListener('change', () => onSlider('sfxOn', sfxSwitch));
-  }
-
   try {
     const d = await fetch('/api/state').then((r) => r.json());
     onState(d);
@@ -970,9 +876,9 @@ es.onerror = () => {
 // exposed for the inline handlers in index.html
 Object.assign(window, {
   switchTab, doAdj, doReset, setField, flashConf,
-  onSlider, onHourLen, scheduleHour, clearHour,
+  onHourLen, scheduleHour, clearHour,
   toggleTreasureHour, markFound, clearFinds,
   copyUrl, copySize, previewOverlay, rescan,
   refreshOdds, buildOverlayPreviews, fitOverlayFrames,
-  testSfx, onTunnel,
+  onTunnel,
 });

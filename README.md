@@ -10,9 +10,9 @@
 
 <img src="docs/overlay.png" alt="Total chests overlay" height="150">&nbsp;&nbsp;&nbsp;&nbsp;<img src="docs/overlay-items.png" alt="Treasure items overlay" height="280">
 
-[**⬇ Download Chest-Counter-1.4.0-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
+[**⬇ Download Chest-Counter-1.4.1-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
 
-<sub>Prefer the plain folder? [`Chest-Counter-1.4.0-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.4.0-source.zip`](../../releases/latest)</sub>
+<sub>Prefer the plain folder? [`Chest-Counter-1.4.1-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.4.1-source.zip`](../../releases/latest)</sub>
 
 </div>
 
@@ -40,10 +40,10 @@ Because the replay is only complete when the match ends, the count lands **a few
 
 ## Getting started
 
-1. Download **[`Chest-Counter-1.4.0-win-x64-portable.exe`](../../releases/latest)** and run it. That is the whole setup: the first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
+1. Download **[`Chest-Counter-1.4.1-win-x64-portable.exe`](../../releases/latest)** and run it. That is the whole setup: the first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
    > Windows may show *"Windows protected your PC"* because the exe is not signed. Click *More info → Run anyway*.
    >
-   > Prefer your own folder? Download **[`Chest-Counter-1.4.0-win-x64.zip`](../../releases/latest)** and unzip it anywhere writable — Desktop, Documents, a folder of your own — then run **`Chest Counter.exe`** from inside it.
+   > Prefer your own folder? Download **[`Chest-Counter-1.4.1-win-x64.zip`](../../releases/latest)** and unzip it anywhere writable — Desktop, Documents, a folder of your own — then run **`Chest Counter.exe`** from inside it.
 2. Turn on replays in Fortnite (see above).
 3. Play a match. The panel opens on the **Live** tab with the replay watcher already running; when the match ends the chests appear by themselves.
 4. Leave it running while you play. It lives in the system tray — closing the window does not stop the counter.
@@ -55,15 +55,12 @@ Because the replay is only complete when the match ends, the count lands **a few
 
 ## The window
 
-Five tabs: **Live**, **Treasure**, **Replays**, **Overlays** and **Settings**. The header shows whether the replay watcher is running and where it is reading from.
+Four tabs: **Live**, **Treasure**, **Overlays** and **Settings**. The header shows whether the replay watcher is running and where it is reading from.
 
-- **Live**: total chests, today's chests, chests per match, matches read, the week, and how long ago the last match landed. Under it, the replay watcher with its **Rescan** button and the last five matches, then the count sound.
+- **Live**: total chests, today's chests, chests per match, matches read, the week, and how long ago the last match landed. Under it, the replay watcher with its **Rescan** button and the last five matches.
 - **Treasure**: chests since your last drop for every reward tier with live odds from `fortnite.bot/treasure`, the next Treasure Hour with a countdown, and the weekly prize crews. **Found** marks a tier by hand.
-- **Replays**: the same watcher in full — chests counted, matches, per-match average and the match log.
 - **Overlays**: live previews of all five overlays at capture size, the browser-source URLs, their exact pixel sizes, and the TikTok bridge.
 - **Settings**: manual control of the counters, and a plain-language summary of how counting works.
-
-<p align="center"><img src="docs/matches.png" alt="Replays tab" width="620"></p>
 
 ## Counting
 
@@ -142,7 +139,7 @@ Everything is stored in `%APPDATA%\Chest Counter`:
 |---|---|
 | `counts.json` | Your totals and today's count. |
 | `treasure.json` | Your per-tier counters and what you have marked as found. |
-| `config.json` | Your panel settings — count sound, volume, bridge. |
+| `config.json` | Your panel settings — the TikTok bridge opt-in. |
 | `replay-history.json` | Every match already read, so nothing is counted twice. |
 | `treasure-odds.json` | The last good treasure-odds pull, so a cold start works offline. |
 | `images\` | Cached prize artwork. |
@@ -152,7 +149,7 @@ The folder survives upgrades. Delete it to start clean, or keep just `counts.jso
 
 ## FAQ
 
-**Nothing is counted.** Turn replays on in Fortnite, then check the Replays tab: the watcher should say *Watching Fortnite\Saved\Demos*. If it says the folder was not found, the game has never saved a replay — play one match with replays enabled. If files are listed as failures, they were written before Fortnite closed mid-match and cannot be read.
+**Nothing is counted.** Turn replays on in Fortnite, then check the Live tab: the watcher should say *Watching Fortnite\Saved\Demos*. If it says the folder was not found, the game has never saved a replay — play one match with replays enabled. If files are listed as failures, they were written before Fortnite closed mid-match and cannot be read.
 
 **When does a match count?** A few seconds after it ends, when the replay finishes writing. The panel announces the chest count and updates the total. **Rescan** forces a re-read if you copied a replay in by hand.
 
@@ -180,7 +177,7 @@ The folder survives upgrades. Delete it to start clean, or keep just `counts.jso
 
 Needs **Node.js 18+**. Two ways in:
 
-- **[`Chest-Counter-1.4.0-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
+- **[`Chest-Counter-1.4.1-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
 - `git clone https://github.com/ForKaiju/Fortnite-Chest-Counter` — same thing, plus history.
 
 ```bash
