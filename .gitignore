@@ -17,6 +17,7 @@ counts.json
 treasure.json
 replay-history.json
 config.json
+treasure-odds.json
 images/
 
 # Cached prize artwork

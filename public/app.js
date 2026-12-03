@@ -1,27 +1,17 @@
 /* Chest Counter — control panel logic.
  *
- * Three sources feed one counter:
- *   1. the key listener in the main process (press the interact key near a chest)
- *   2. the audio listener in this page (the chest's own break jingle — this is
- *      the only path that sees a chest destroyed by gunfire, because a destroyed
- *      chest never draws the "Search Chest" prompt OCR could read)
- *   3. the replay audit after a match ends
- *
- * Everything is listen-only: the panel reads state over SSE, writes settings
- * through the preload bridge, and posts nothing except an increment request
- * once a chest has actually been counted.
+ * One source feeds the counter: the replay watcher in the server. After each
+ * match Fortnite writes a .replay file, replay.js parses it in a separate
+ * process and credits the chests the recording player opened or broke. There
+ * is no keyboard hook, no screen reader and no audio capture — the panel only
+ * displays state over SSE and writes manual corrections.
  */
 
 'use strict';
 
 // ── config ──────────────────────────────────────────────────────────────────
 
-const CFG = {
-  smartMode: true, keyVK: 69, keyName: 'E',
-  tapMin: 80, tapMax: 900, holdMs: 3000, dedupeMs: 900,
-  sfxOn: false, sfxVol: 60, promptGate: true,
-  soundDetect: true, audioSens: 0.80,
-};
+const CFG = { sfxOn: false, sfxVol: 60, tunnelOn: false };
 
 const api = window.electronAPI || null;
 
@@ -71,23 +61,15 @@ function toast(msg, cls) {
 }
 
 // ── count sound ─────────────────────────────────────────────────────────────
-// The panel plays the same jingle the detector listens for, so every playback
-// has to be excluded from the matcher or one chest counts twice.
 
 const sfxAudio = new Audio('/assets/chest-open.mp3');
 sfxAudio.preload = 'auto';
-let sfxLenMs = 900;
-
-sfxAudio.addEventListener('loadedmetadata', () => {
-  if (Number.isFinite(sfxAudio.duration)) sfxLenMs = Math.round(sfxAudio.duration * 1000);
-});
 
 function playSfx() {
   if (!CFG.sfxOn) return;
   try {
     sfxAudio.volume = Math.min(1, CFG.sfxVol / 100);
     sfxAudio.currentTime = 0;
-    if (window.ChestAudio) window.ChestAudio.markSelfPlay(sfxLenMs + 350);
     sfxAudio.play().catch(() => {});
   } catch (e) { /* autoplay policy: the next click will unlock it */ }
 }
@@ -423,8 +405,6 @@ setInterval(() => tickHourClock(false), 1000);
 
 function renderTreasure(d) {
   if (!d) return;
-  const rate = $('thrRate');
-  if (rate) rate.textContent = (d.chestsHour || 0) + ' chests/hr';
 
   const rows = d.treasure || [];
   const byId = {};
@@ -469,8 +449,6 @@ function renderTreasure(d) {
     const manual = typeof d.manualHour === 'boolean' ? d.manualHour : hour;
     if (sw.checked !== manual) sw.checked = manual;
   }
-  const autoSw = $('thrAutoSwitch');
-  if (autoSw && typeof d.autoFound === 'boolean' && autoSw.checked !== d.autoFound) autoSw.checked = d.autoFound;
 
   const badge = $('thrBadge');
   if (badge) {
@@ -513,6 +491,20 @@ function agoText(ts) {
   return Math.round(h / 24) + 'd ago';
 }
 
+// compact form for the hero stat cell
+function agoShort(ts) {
+  if (!ts) return '—';
+  const t = typeof ts === 'number' ? ts : Date.parse(ts);
+  if (!Number.isFinite(t)) return '—';
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 60) return 'now';
+  const m = Math.round(s / 60);
+  if (m < 60) return m + 'm';
+  const h = Math.round(m / 60);
+  if (h < 24) return h + 'h';
+  return Math.round(h / 24) + 'd';
+}
+
 async function refreshOdds(btn) {
   if (btn) { btn.disabled = true; btn.textContent = 'Refreshing…'; }
   try {
@@ -536,16 +528,6 @@ async function toggleTreasureHour(on) {
   const sw = $('thrHourSwitch');
   if (sw && c) sw.checked = !!c.treasureHour;
   toast(c && c.treasureHour ? 'treasure hour ON — boosted odds live' : 'treasure hour off', 'ok');
-}
-
-async function toggleAutoFound(on) {
-  const c = await fetch('/api/config', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ autoFound: on }),
-  }).then((r) => r.json()).catch(() => null);
-  const sw = $('thrAutoSwitch');
-  if (sw && c) sw.checked = !!c.autoFound;
-  toast(c && c.autoFound ? 'prize banner reader ON — the reveal marks its tier' : 'prize banner reader off — mark prizes by hand', 'ok');
 }
 
 async function markFound(id) {
@@ -573,326 +555,143 @@ function paintRange(el) {
 
 const debounce = {};
 function onSlider(key, el) {
-  const val = key === 'sfxOn' ? el.checked
-    : key === 'audioSens' ? (parseInt(el.value, 10) || 80) / 100
-    : parseInt(el.value, 10);
+  const val = key === 'sfxOn' ? el.checked : parseInt(el.value, 10);
 
-  const labels = {
-    tapMin: ['tapMinVal', val + ' ms'],
-    tapMax: ['tapMaxVal', val + ' ms'],
-    holdMs: ['holdMsVal', val + ' ms'],
-    dedupeMs: ['dedupeVal', val + ' ms'],
-    sfxVol: ['sfxVolVal', val + '%'],
-    audioSens: ['soundSensVal', (val * 100).toFixed(0) + '%'],
-  };
+  const labels = { sfxVol: ['sfxVolVal', val + '%'] };
   const lab = labels[key];
   if (lab) { const el2 = $(lab[0]); if (el2) el2.textContent = lab[1]; }
 
   paintRange(el);
   CFG[key] = val;
-  if (key === 'sfxOn') {
+  if (key === 'sfxOn' || key === 'sfxVol') {
     const tag = $('sfxTag');
     if (tag) {
-      tag.textContent = val ? CFG.sfxVol + '%' : 'off';
-      tag.className = 'tag' + (val ? ' green' : '');
+      tag.textContent = CFG.sfxOn ? CFG.sfxVol + '%' : 'off';
+      tag.className = 'tag' + (CFG.sfxOn ? ' green' : '');
     }
   }
-  if (key === 'audioSens' && window.ChestAudio) window.ChestAudio.setSensitivity(val);
 
   clearTimeout(debounce[key]);
-  debounce[key] = setTimeout(() => {
-    saveConfig({ [key]: val }).then((c) => {
-      if (key === 'tapMin' || key === 'tapMax' || key === 'holdMs') setSmartNote();
-      if (key === 'dedupeMs') syncConfigUI();
-      return c;
-    });
-  }, 220);
+  debounce[key] = setTimeout(() => saveConfig({ [key]: val }), 220);
 }
-
-function setSmartNote() {
-  const note = $('modeNote');
-  if (!note) return;
-  note.innerHTML = CFG.smartMode
-    ? '<b>Smart Tap</b>: a quick press between ' + CFG.tapMin + ' and ' + CFG.tapMax +
-      ' ms counts the moment you release. Longer presses are ignored, so looting menus never count.'
-    : '<b>Legacy</b>: hold the key for ' + CFG.holdMs + ' ms to count. Release early to cancel.';
-}
-
-function setSmartBtn(on) {
-  CFG.smartMode = on;
-  const badge = $('modeBadge');
-  if (badge) {
-    badge.textContent = on ? 'Smart Tap' : 'Legacy Hold';
-    badge.className = 'tag ' + (on ? 'gold' : 'red') + ' click';
-  }
-  setSmartNote();
-}
-
-function toggleSmart() {
-  saveConfig({ smartMode: !CFG.smartMode }).then((c) => {
-    setSmartBtn(!!c.smartMode);
-    toast(c.smartMode ? 'Smart Tap — quick presses only' : 'Legacy Hold — hold to count', 'ok');
-  });
-}
-
-// ── audio listener ──────────────────────────────────────────────────────────
-
-const AUDIO = { status: null, running: false, level: 0 };
-
-function audioDot(state) {
-  const dot = $('sSoundDot');
-  if (!dot) return;
-  dot.className = state;
-}
-
-function setSoundText(text, dim) {
-  const el = $('sSound');
-  if (!el) return;
-  el.textContent = text;
-  el.classList.toggle('dim', !!dim);
-}
-
-function paintAudio() {
-  const st = (window.ChestAudio && window.ChestAudio.status()) || { running: false, score: 0, reason: 'stopped' };
-  AUDIO.status = st;
-
-  const chip = $('chipSoundDot');
-  const on = !!st.running && !!st.enabled;
-  if (chip) chip.className = 'dot' + (on ? ' live' : st.error ? ' error' : '');
-
-  const dot = $('sSoundDot');
-  if (dot) dot.className = st.running ? (on ? 'live' : 'on') : (st.error ? 'error' : '');
-
-  const num = $('meterNum');
-  const fill = $('meterFill');
-  const hint = $('meterHint');
-  const score = st.score || 0;
-  if (num) {
-    num.textContent = score.toFixed(2);
-    num.classList.toggle('hit', score >= (CFG.audioSens || 0.8));
-  }
-  if (fill) fill.style.width = Math.round(score * 100) + '%';
-  if (hint) {
-    hint.textContent = st.running
-      ? 'listening to the playback device · threshold ' + Math.round((CFG.audioSens || 0.8) * 100) + '%'
-      : st.error || 'audio loopback unavailable';
-  }
-  setSoundText(st.running ? (on ? 'live' : 'paused') : 'idle', !st.running);
-}
-
-function wireAudio() {
-  const a = window.ChestAudio;
-  if (!a) return;
-  a.on('level', (p) => {
-    const num = $('meterNum');
-    const fill = $('meterFill');
-    if (num) num.textContent = (p.score || 0).toFixed(2);
-    if (fill) fill.style.width = Math.round((p.score || 0) * 100) + '%';
-  });
-  a.on('hit', (p) => {
-    toast('chest heard · ' + p.score.toFixed(2), 'ok');
-    postBump('audio');
-  });
-  a.on('state', () => paintAudio());
-}
-
-async function startAudio() {
-  if (!window.ChestAudio) return;
-  await getConfig();
-  window.ChestAudio.setSensitivity(CFG.audioSens || 0.8);
-  window.ChestAudio.setEnabled(true);
-  const st = await window.ChestAudio.start();
-  paintAudio();
-  if (st && st.error) toast('audio listener: ' + st.error, 'err');
-}
-
-function stopAudio() {
-  if (window.ChestAudio) window.ChestAudio.stop();
-  paintAudio();
-}
-
-function onSoundDetect(on) {
-  CFG.soundDetect = !!on;
-  saveConfig({ soundDetect: !!on });
-  if (!api) {
-    toast(on ? 'the break listener needs the desktop app' : 'chest break listener off', on ? 'err' : 'ok');
-    return;
-  }
-  if (on) startAudio(); else stopAudio();
-  const chip = $('chipSoundDot');
-  if (chip) chip.className = 'dot' + (on ? ' live' : '');
-  toast(on ? 'chest break listener ON — gunfire breaks count too' : 'chest break listener off', 'ok');
-}
-
-async function runSoundTest() {
-  if (!window.ChestAudio) { toast('audio listener unavailable', 'err'); return; }
-  const btn = $('btnSoundTest');
-  if (btn) { btn.disabled = true; btn.textContent = 'testing…'; }
-  let res = { ok: false, score: 0, error: 'no result' };
-  try { res = await window.ChestAudio.test(); } catch (e) { res = { ok: false, score: 0, error: String(e) }; }
-  if (btn) { btn.disabled = false; btn.textContent = 'Test listener'; }
-  const score = (res.score || 0).toFixed(2);
-  if (res.ok) toast('listener hears the jingle · match ' + score, 'ok');
-  else toast('no match (' + score + ') — turn the volume up or pick another output device', 'err');
-}
-
-// ── key listener ────────────────────────────────────────────────────────────
-
-let hookOn = true;
-let captureMode = false;
-
-function setHookUI(on) {
-  hookOn = on;
-  const sw = $('listenerSwitch');
-  if (sw) sw.checked = on;
-  const dot = $('sKeyDot');
-  if (dot) dot.className = on ? 'on' : '';
-  const chip = $('chipListenerDot');
-  if (chip) chip.className = 'dot' + (on ? 'on' : '');
-  const txt = $('chipListenerText');
-  if (txt) txt.textContent = on ? 'Listener' : 'Panel only';
-  const key = $('keyStatus');
-  if (key) key.innerHTML = on
-    ? 'Global listener active — press <b>' + esc(CFG.keyName) + '</b> in game'
-    : 'Listener off — panel-focused mode only';
-  const cap = $('keyStatusKey');
-  if (cap) cap.textContent = CFG.keyName;
-}
-
-async function toggleHook(on) {
-  if (!api) { setHookUI(on); return; }
-  const st = await api.keyhookToggle(on).catch(() => ({ want: on }));
-  setHookUI(!!st.want);
-}
-
-async function onPromptGate(on) {
-  CFG.promptGate = !!on;
-  await saveConfig({ promptGate: !!on });
-  toast(on ? 'chest prompt gate ON — E counts only near chests' : 'prompt gate off — every E tap counts', 'ok');
-}
-
-async function captureKey() {
-  if (captureMode) { endCapture(); return; }
-  captureMode = true;
-  const d = $('keyDisplay');
-  const btn = $('keyCapBtn');
-  if (d) { d.classList.add('listening'); d.textContent = 'press a key…'; }
-  if (btn) btn.textContent = 'Cancel';
-}
-
-function endCapture() {
-  captureMode = false;
-  const d = $('keyDisplay');
-  const btn = $('keyCapBtn');
-  if (d) { d.classList.remove('listening'); d.textContent = CFG.keyName; }
-  if (btn) btn.textContent = 'Change key';
-}
-
-document.addEventListener('keydown', (e) => {
-  if (captureMode) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === 'Escape') { endCapture(); return; }
-    const vk = e.keyCode;
-    if (vk < 8 || vk > 254) return;
-    const name = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    saveConfig({ keyVK: vk, keyName: name }).then(() => {
-      endCapture();
-      setHookUI(hookOn);
-      toast('keybind set to ' + name + ' — listener restarted', 'ok');
-    });
-  }
-});
-
-// ── panel-focused fallback (only while the global listener is off) ──────────
-
-let panelDown = false;
-let panelStart = 0;
-
-document.addEventListener('keydown', (e) => {
-  if (captureMode || hookOn) return;
-  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-  if (e.keyCode !== CFG.keyVK || panelDown) return;
-  panelDown = true;
-  panelStart = Date.now();
-  const dot = $('sKeyDot');
-  if (dot) dot.className = 'live';
-});
-
-document.addEventListener('keyup', (e) => {
-  if (!panelDown || e.keyCode !== CFG.keyVK) return;
-  panelDown = false;
-  const dur = Date.now() - panelStart;
-  const dot = $('sKeyDot');
-  if (dot) dot.className = hookOn ? 'on' : 'on';
-  if (CFG.smartMode && (dur < CFG.tapMin || dur > CFG.tapMax)) return;
-  if (!CFG.smartMode && dur < CFG.holdMs) return;
-  postBump('panel');
-});
-
-// ── bump ────────────────────────────────────────────────────────────────────
-
-async function postBump(source) {
-  try {
-    await fetch('/api/bump', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: source || 'panel' }),
-    });
-  } catch (e) { /* the server is local; a miss is a lost tap, not a crash */ }
-}
-
-function doBump() { postBump('manual'); }
 
 // ── replays ─────────────────────────────────────────────────────────────────
+// Every panel surface that reports the counter is fed from one place: the
+// state frame carries a `replay` summary, and /api/replays carries the match
+// history. Both are rendered by the two functions below.
+
+function renderReplaySummary(r) {
+  r = r || {};
+  const watching = !!r.watching;
+  const matches = r.matches || 0;
+  const chests = r.chests || 0;
+  const avg = r.average || 0;
+  const fails = r.failures || 0;
+
+  const chip = $('chipReplayDot');
+  if (chip) chip.className = 'dot' + (watching ? ' on' : ' error');
+  const chipText = $('chipReplayText');
+  if (chipText) chipText.textContent = watching ? 'Replays' : 'No replays';
+
+  const rail = $('railChestDot');
+  if (rail) rail.className = 'rail-dot ' + (watching ? 'on' : 'attention');
+
+  const setBadge = (id) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = watching ? (fails ? fails + ' failed' : 'watching') : 'off';
+    el.className = 'tag' + (watching ? (fails ? ' red' : ' gold') : ' red');
+  };
+  setBadge('replayBadge');
+  setBadge('replayBadge2');
+
+  const setDot = (id) => {
+    const el = $(id);
+    if (el) el.className = 'dot' + (watching ? (fails ? ' error' : ' on') : ' error');
+  };
+  setDot('replayDot');
+  setDot('replayDot2');
+
+  const statusText = watching
+    ? 'Watching Fortnite\\Saved\\Demos — parses after each match ends'
+    : 'Replay folder not found — turn replays on in Fortnite settings';
+  for (const id of ['replayStatus', 'replayStatus2']) {
+    const el = $(id);
+    if (el) el.textContent = statusText;
+  }
+  if (r.folder) {
+    const f = $('replayFolder');
+    if (f) f.textContent = r.folder;
+  }
+
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('rpOwn', chests);
+  set('rpOwn2', chests);
+  set('rpMatches', matches);
+  set('rpMatches2', matches);
+  set('rpAvg', avg);
+  set('rpAvg2', avg);
+  set('numAvg', avg);
+  set('numMatches', matches);
+  set('numLast', r.lastMatchAt ? agoShort(r.lastMatchAt) : '—');
+
+  const tabDot = $('dotReplays');
+  if (tabDot) tabDot.style.display = fails ? 'block' : 'none';
+  const navBtn = document.querySelector('#railNav button[data-tab="replays"]');
+  if (navBtn) navBtn.classList.toggle('alert', !!fails);
+}
+
+function renderReplayList(st) {
+  const fails = (st.history || []).filter((m) => m.ok === false).length;
+  const rows = (st.history || []).filter((m) => m.ok).slice(0, 5).map((m) => {
+    const t = new Date(m.parsedAt);
+    const when = pad2(t.getHours()) + ':' + pad2(t.getMinutes());
+    const pl = (m.playlist || '').replace('Playlist_', '') || 'match';
+    return '<div class="li">' +
+      '<span class="tagcell">' + when + '</span>' +
+      '<span class="grow">' + esc(pl) + '</span>' +
+      '<span class="right">' + m.ownChests + ' opened' +
+        (m.ownBroken ? ' · ' + m.ownBroken + ' broken' : '') + '</span>' +
+    '</div>';
+  }).join('');
+  const failRow = fails
+    ? '<div class="li fail"><span class="tagcell">!</span><span class="grow">' + fails +
+      ' replay' + (fails > 1 ? 's' : '') + ' unreadable</span><span class="right">retrying</span></div>'
+    : '';
+  const html = rows + failRow;
+  for (const id of ['replayList', 'replayList2']) {
+    const el = $(id);
+    if (el) el.innerHTML = html;
+  }
+}
 
 async function loadReplays() {
   try {
     const st = await (await fetch('/api/replays')).json();
-    const dot = $('replayDot');
-    const badge = $('replayBadge');
-    const status = $('replayStatus');
-    if (st.watching) {
-      if (dot) dot.className = 'dot on';
-      if (badge) { badge.textContent = 'watching'; badge.className = 'tag gold'; }
-      if (status) status.textContent = 'Watching Fortnite\\Saved\\Demos — parses after each match ends';
-    } else {
-      if (dot) dot.className = 'dot error';
-      if (badge) { badge.textContent = 'off'; badge.className = 'tag red'; }
-      if (status) status.textContent = 'Replay folder not found — turn replays on in Fortnite settings';
-    }
-    const own = $('rpOwn');
-    const added = $('rpAdded');
-    const matches = $('rpMatches');
-    if (own) own.textContent = st.totalOwn || 0;
-    if (added) added.textContent = st.totalAdded || 0;
-    if (matches) matches.textContent = st.matches || 0;
-
-    const fails = (st.history || []).filter((m) => m.ok === false).length;
-    const tabDot = $('dotReplays');
-    if (tabDot) tabDot.style.display = fails ? 'block' : 'none';
-    const navBtn = document.querySelector('#railNav button[data-tab="replays"]');
-    if (navBtn) navBtn.classList.toggle('alert', !!fails);
-
-    const list = $('replayList');
-    if (!list) return;
-    if (!st.history || !st.history.length) { list.innerHTML = ''; return; }
-    const rows = st.history.filter((m) => m.ok).slice(0, 5).map((m) => {
-      const t = new Date(m.parsedAt);
-      const when = pad2(t.getHours()) + ':' + pad2(t.getMinutes());
-      const pl = (m.playlist || '').replace('Playlist_', '') || 'match';
-      return '<div class="li">' +
-        '<span class="tagcell">' + when + '</span>' +
-        '<span class="grow">' + esc(pl) + '</span>' +
-        '<span class="right">' + m.ownChests + ' opened · +' + (m.added || 0) + '</span>' +
-      '</div>';
-    }).join('');
-    const failRow = fails
-      ? '<div class="li fail"><span class="tagcell">!</span><span class="grow">' + fails +
-        ' replay' + (fails > 1 ? 's' : '') + ' unreadable</span><span class="right">retrying</span></div>'
-      : '';
-    list.innerHTML = rows + failRow;
+    renderReplayList(st);
+    renderReplaySummary(st);
   } catch (e) { /* server restarting */ }
+}
+
+// Re-read the Demos folder for .replay files the watcher has not parsed yet.
+// The server answers with the fresh status, so the panel updates without a
+// second round trip.
+async function rescan(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Scanning…'; }
+  try {
+    const st = await fetch('/api/replays/scan', { method: 'POST' })
+      .then((r) => r.json())
+      .catch(() => null);
+    if (!st) { toast('rescan failed — the server is not answering', 'err'); return; }
+    renderReplaySummary(st);
+    renderReplayList(st);
+    const q = st.queued || 0;
+    if (!st.watching) toast('replay folder not found — turn replays on in Fortnite settings', 'err');
+    else if (q) toast('queued ' + q + ' new replay' + (q > 1 ? 's' : '') + ' — parsing now', 'ok');
+    else toast('no new replays in the folder', 'ok');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Rescan'; }
+  }
 }
 
 loadReplays();
@@ -1084,35 +883,16 @@ function flashConf(id) {
 // ── config → UI ─────────────────────────────────────────────────────────────
 
 function syncConfigUI() {
-  const key = $('keyDisplay');
-  if (key) key.textContent = CFG.keyName;
-
   const set = (id, v) => { const el = $(id); if (el) { el.value = v; paintRange(el); } };
-  set('tapMinSlider', CFG.tapMin);
-  set('tapMaxSlider', CFG.tapMax);
-  set('holdMsSlider', CFG.holdMs);
-  set('dedupeSlider', CFG.dedupeMs);
-  set('soundSensSlider', Math.round((CFG.audioSens || 0.8) * 100));
   set('sfxVolSlider', CFG.sfxVol);
 
   const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-  txt('tapMinVal', CFG.tapMin + ' ms');
-  txt('tapMaxVal', CFG.tapMax + ' ms');
-  txt('holdMsVal', CFG.holdMs + ' ms');
-  txt('dedupeVal', CFG.dedupeMs + ' ms');
-  txt('soundSensVal', Math.round((CFG.audioSens || 0.8) * 100) + '%');
   txt('sfxVolVal', CFG.sfxVol + '%');
 
   const sfx = $('sfxSwitch');
   if (sfx) sfx.checked = !!CFG.sfxOn;
   const sfxTag = $('sfxTag');
   if (sfxTag) { sfxTag.textContent = CFG.sfxOn ? CFG.sfxVol + '%' : 'off'; sfxTag.className = 'tag' + (CFG.sfxOn ? ' green' : ''); }
-
-  const gate = $('promptSwitch');
-  if (gate) gate.checked = !!CFG.promptGate;
-
-  setSmartBtn(!!CFG.smartMode);
-  setHookUI(hookOn);
 }
 
 // ── SSE ─────────────────────────────────────────────────────────────────────
@@ -1126,19 +906,11 @@ function onState(d) {
   renderTreasure(d);
   pushPreviewState(d);
   applyHourState(d);
-  const rate = $('numHour');
-  if (rate) rate.textContent = d.chestsHour || 0;
+  renderReplaySummary(d.replay);
   const wk = $('numWeek');
   if (wk) wk.textContent = d.week && d.week.n ? 'W' + d.week.n : '—';
   const tag = $('heroWeekTag');
   if (tag) tag.textContent = d.week && d.week.n ? 'week ' + d.week.n : 'week —';
-  const thr = $('numThrHour');
-  if (thr) {
-    thr.textContent = d.treasureHour ? 'live' : (d.hourMinutes ? d.hourMinutes + 'm' : '—');
-    thr.style.color = d.treasureHour ? 'var(--red)' : '';
-  }
-  const src = $('numRate');
-  if (src) src.textContent = d.lastSource ? d.lastSource : 'key';
 }
 
 const es = new EventSource('/events');
@@ -1157,59 +929,10 @@ es.addEventListener('replay', (e) => {
   try {
     const m = JSON.parse(e.data);
     if (m.ok && m.ownChests > 0) {
-      showJackpot('replay: ' + m.ownChests + ' chests', (m.ownBroken || 0) + ' broken · +' + (m.added || 0) + ' added');
+      showJackpot('replay: ' + m.ownChests + ' chests',
+        (m.ownBroken || 0) + ' broken · ' + (m.playlist || 'match').replace('Playlist_', ''));
     }
     loadReplays();
-  } catch (err) { /* ignore */ }
-});
-
-es.addEventListener('hook', (e) => {
-  try {
-    const d = JSON.parse(e.data);
-    setHookUI(!!d.on);
-  } catch (err) { /* ignore */ }
-});
-
-es.addEventListener('prompt', (e) => {
-  try {
-    const d = JSON.parse(e.data);
-    const dot = $('sPromptDot');
-    const txt = $('sPrompt');
-    if (d.failed) {
-      if (dot) dot.className = 'error';
-      if (txt) { txt.textContent = 'unavailable'; txt.classList.add('dim'); }
-      return;
-    }
-    if (dot) dot.className = d.on || d.fresh ? 'live' : (d.up ? 'on' : '');
-    if (txt) {
-      txt.textContent = d.on || d.fresh ? 'chest in range' : (d.up ? 'watching' : 'idle');
-      txt.classList.remove('dim');
-    }
-  } catch (err) { /* ignore */ }
-});
-
-es.addEventListener('fg', (e) => {
-  try {
-    const d = JSON.parse(e.data);
-    const name = d.name || '';
-    const fortnite = /fortnite/i.test(name);
-    const chip = $('chipFocusDot');
-    const txt = $('chipFocusText');
-    if (chip) chip.className = 'dot' + (fortnite ? ' on' : '');
-    if (txt) txt.textContent = fortnite ? 'Fortnite' : (name ? name.slice(0, 14) : 'Desktop');
-    if (window.ChestAudio) window.ChestAudio.setForeground(fortnite);
-  } catch (err) { /* ignore */ }
-});
-
-es.addEventListener('hold', (e) => {
-  try {
-    const d = JSON.parse(e.data);
-    const dot = $('sKeyDot');
-    const txt = $('sKey');
-    if (d.phase === 'down' && dot) dot.className = 'live';
-    if ((d.phase === 'up' || d.phase === 'blocked' || d.phase === 'counted') && dot) dot.className = hookOn ? 'on' : '';
-    if (txt && d.phase === 'blocked') { txt.textContent = 'no prompt'; txt.classList.add('dim'); }
-    if (txt && d.phase === 'counted') { txt.textContent = 'counted'; txt.classList.remove('dim'); }
   } catch (err) { /* ignore */ }
 });
 
@@ -1233,43 +956,23 @@ es.onerror = () => {
     sfxSwitch.addEventListener('change', () => onSlider('sfxOn', sfxSwitch));
   }
 
-  const soundSwitch = $('soundSwitch');
-  if (soundSwitch) {
-    soundSwitch.checked = CFG.soundDetect !== false;
-    soundSwitch.addEventListener('change', () => onSoundDetect(soundSwitch.checked));
-  }
-
-  const rail = $('railChestDot');
   try {
     const d = await fetch('/api/state').then((r) => r.json());
     onState(d);
-    if (rail) rail.className = 'rail-dot on';
   } catch (e) {
+    const rail = $('railChestDot');
     if (rail) rail.className = 'rail-dot attention';
   }
 
-  wireAudio();
   buildOverlayPreviews();
-  // Loopback capture is an Electron capability: the desktop build answers the
-  // display-media request itself. A plain browser would put a screen/audio
-  // picker in front of the user, so the listener stays off there.
-  if (CFG.soundDetect !== false && api) startAudio();
-  else if (!api) {
-    const dot = $('sSoundDot');
-    if (dot) dot.className = '';
-    setSoundText('desktop app only', true);
-  }
-  paintAudio();
-  setSmartNote();
 })();
 
 // exposed for the inline handlers in index.html
 Object.assign(window, {
-  switchTab, doBump, doAdj, doReset, setField, flashConf,
-  toggleHook, onPromptGate, captureKey, toggleSmart,
+  switchTab, doAdj, doReset, setField, flashConf,
   onSlider, onHourLen, scheduleHour, clearHour,
-  toggleTreasureHour, toggleAutoFound, markFound, clearFinds,
-  copyUrl, copySize, previewOverlay,
+  toggleTreasureHour, markFound, clearFinds,
+  copyUrl, copySize, previewOverlay, rescan,
   refreshOdds, buildOverlayPreviews, fitOverlayFrames,
-  testSfx, runSoundTest, onSoundDetect, onTunnel,
+  testSfx, onTunnel,
 });

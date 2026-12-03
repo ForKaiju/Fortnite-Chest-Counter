@@ -32,27 +32,24 @@ function loadCounts() {
     if (fs.existsSync(DATA_FILE)) {
       const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (data.date !== new Date().toDateString()) { data.today = 0; data.date = new Date().toDateString(); }
-      // persisted bump timestamps survive restarts so the replay audit can
-      // still match live-counted chests to the match window they belong to
-      if (!Array.isArray(data.bumpTimes)) data.bumpTimes = [];
-      return data;
+      // explicit fields only: older builds stored bumpTimes here and it has
+      // no meaning now that the replay audit is the only counter
+      return {
+        total: Math.max(0, parseInt(data.total, 10) || 0),
+        today: Math.max(0, parseInt(data.today, 10) || 0),
+        date: data.date,
+      };
     }
   } catch(e) {}
-  return { total: 0, today: 0, date: new Date().toDateString(), bumpTimes: [] };
+  return { total: 0, today: 0, date: new Date().toDateString() };
 }
 
 function saveCounts() {
-  // bumpTimes travels with the counters so the audit pass survives restarts
-  try { fs.writeFileSync(DATA_FILE, JSON.stringify({ ...counts, bumpTimes }), 'utf8'); } catch(e) {}
+  try { fs.writeFileSync(DATA_FILE, JSON.stringify(counts), 'utf8'); } catch(e) {}
 }
 
 let counts  = loadCounts();
 let clients = [];
-let lastBumpAt = 0;
-// which listener produced the last accepted count: key | audio | panel | manual | replay
-let lastBumpSource = 'key';
-// audio spike + key tap on the same chest = one count; adjustable from panel
-let dedupeMs = 900;
 
 // â”€â”€ treasure hunt (Pirate Treasure event) â”€â”€
 // Official Epic per-chest odds; Treasure Hours boost three of them.
@@ -66,53 +63,6 @@ const TREASURE_ITEMS = [
   { id: 'loadingScreen', name: 'Weekly Loading Screen',      short: 'Loading Screen',odds: 272 },
   { id: 'gizmo',         name: 'Gizmo (any)',                short: 'Gizmo',         odds: 127, repeatable: true },
 ];
-// ── auto-found from the screen (chest-probe.ps1 → POST /api/treasure/auto) ──
-// Prizes are granted server-side, so neither the replay nor the game log ever
-// records one. The only local evidence is the reveal banner the client draws,
-// which the probe reads as pixels. Words are matched against the live week
-// first (exact names survive), then against the item type word.
-const AUTO_COOLDOWN_MS = 60000;  // same prize can't re-fire inside one minute
-const TYPE_WORDS = [
-  ['gizmo',         ['gizmo', 'smuggler key', 'smugglers key']],
-  ['pickBack',      ['pickaxe', 'back bling', 'backbling']],
-  ['vehicleDecal',  ['decal', 'car decal']],
-  ['jamTrack',      ['jam track', 'jam loop', 'music pack']],
-  ['loadingScreen', ['loading screen']],
-  ['shopAccess',    ['shop access', 'item shop token', 'shop token']],
-  ['goldOutfit',    ['outfit']],
-];
-let autoFound = true;
-const lastAutoAt = {};
-
-const normText = (s) => String(s || '')
-  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
-
-// "Gold Mercedes-AMG G 63 Decal" must not resolve to goldOutfit: full names
-// are tried longest-first before any type word is allowed to answer.
-function resolvePrize(raw, week) {
-  const t = normText(raw);
-  if (t.length < 4) return null;
-  const items = (week && week.items) || [];
-  const byName = items.slice().sort((a, b) => normText(b.name).length - normText(a.name).length);
-  for (const it of byName) {
-    const n = normText(it.name);
-    if (n && t.includes(n)) return it.id;
-  }
-  // OCR drops characters: accept a name when most of its long words are there
-  const words = new Set(t.split(' '));
-  let best = null;
-  for (const it of items) {
-    const toks = normText(it.name).split(' ').filter((w) => w.length > 2);
-    if (!toks.length) continue;
-    const score = toks.filter((w) => words.has(w)).length / toks.length;
-    if (score >= 0.66 && (!best || score > best.score)) best = { id: it.id, score };
-  }
-  if (best) return best.id;
-  for (const [id, words2] of TYPE_WORDS) {
-    if (words2.some((w) => t.includes(w))) return id;
-  }
-  return null;
-}
 
 let treasureHour = false;
 // Manual override: a start time + duration the panel can set when Epic
@@ -125,7 +75,6 @@ for (const it of TREASURE_ITEMS) { treasure.chestsSince[it.id] = 0; treasure.fou
 try {
   const saved = JSON.parse(fs.readFileSync(TREASURE_FILE, 'utf8'));
   if (typeof saved.hour === 'boolean') treasureHour = saved.hour;
-  if (typeof saved.autoFound === 'boolean') autoFound = saved.autoFound;
   if (typeof saved.nextHourAt === 'string' || saved.nextHourAt === null) nextHourAt = saved.nextHourAt;
   if (Number.isInteger(saved.hourMinutes)) hourMinutes = Math.min(180, Math.max(15, saved.hourMinutes));
   if (saved.chestsSince) for (const it of TREASURE_ITEMS)
@@ -136,12 +85,11 @@ try {
     if (Number.isInteger(saved.foundCount[it.id])) treasure.foundCount[it.id] = Math.max(0, saved.foundCount[it.id]);
 } catch (e) { /* defaults */ }
 function saveTreasure() {
-  try { fs.writeFileSync(TREASURE_FILE, JSON.stringify({ ...treasure, hour: treasureHour, nextHourAt, hourMinutes, autoFound }), 'utf8'); } catch (e) {}
+  try { fs.writeFileSync(TREASURE_FILE, JSON.stringify({ ...treasure, hour: treasureHour, nextHourAt, hourMinutes }), 'utf8'); } catch (e) {}
 }
 
-// One Found, from the panel button or the screen probe — identical effect:
-// the dry counter resets, the row stamps lastFound, foundCount advances, and
-// the panel/overlays get the jackpot event.
+// One Found, from the panel's Found button: the dry counter resets, the row
+// stamps lastFound, foundCount advances, and the panel/overlays get the jackpot.
 function markTreasureFound(it, source) {
   treasure.chestsSince[it.id] = 0;
   treasure.lastFound[it.id] = new Date().toISOString();
@@ -169,18 +117,6 @@ function hourInfo(now = Date.now()) {
   if (live) return { start: live.start, end: live.end, source: 'schedule', live: true };
   const next = schedule.nextWindow(now);
   return next ? { start: next.start, end: next.end, source: 'schedule', live: false } : null;
-}
-// chest-open timestamps (rolling hour) for the chests/hr rate; persisted in
-// counts.json (capped) so restart-proof match-window matching works
-let bumpTimes = counts.bumpTimes || [];
-function pushBumpTime(t) {
-  bumpTimes.push(t);
-  if (bumpTimes.length > 5000) bumpTimes = bumpTimes.slice(-5000);
-}
-function chestsPerHour() {
-  const cutoff = Date.now() - 3600000;
-  while (bumpTimes.length && bumpTimes[0] < cutoff) bumpTimes.shift();
-  return bumpTimes.length;
 }
 
 function treasureState() {
@@ -233,13 +169,22 @@ function fullState() {
   const now = Date.now();
   const info = hourInfo(now);
   const week = currentWeek(now);
-  // explicit fields only: `bumpTimes` is a per-chest timestamp log and must
+  const replay = replayWatcher.status();
+  // explicit fields only: the replay history is a full match log and must
   // never ride along in a state push (the TikTok tunnel serves /api/state)
   return {
     total: counts.total, today: counts.today, date: counts.date,
-    chestsHour: chestsPerHour(),
-    lastSource: lastBumpSource,
-    autoFound,
+    // the one detector: what the replay watcher has read so far
+    replay: {
+      watching: replay.watching,
+      folder: replay.folder,
+      matches: replay.matches,
+      failures: replay.failures,
+      chests: replay.totalOwn,
+      average: replay.average,
+      lastMatchAt: replay.lastMatchAt,
+      last: replay.last,
+    },
     treasureHour: hourActive(now), manualHour: treasureHour,
     scheduledHour: !!(info && info.live && info.source === 'schedule'),
     hourSource: info ? info.source : null,
@@ -296,48 +241,13 @@ app.get('/events', (req, res) => {
   req.on('close', () => { clients = clients.filter(c => c !== res); });
 });
 
-app.get('/api/config', (req, res) => res.json({ dedupeMs, treasureHour }));
+app.get('/api/config', (req, res) => res.json({ treasureHour }));
 
-app.post('/api/bump',   (req, res) => {
-  const now = Date.now();
-  // which listener saw it: key listener, loopback audio, the panel itself, or
-  // the replay audit. Dedupe merges the two live signals for one chest, so the
-  // first one to arrive keeps the credit.
-  const raw = (req.body && req.body.source) || 'key';
-  const source = /^(key|audio|panel|manual|replay)$/.test(raw) ? raw : 'key';
-  if (now - lastBumpAt < dedupeMs) { res.json({ ...counts, merged: true, source }); return; }
-  lastBumpAt = now;
-  lastBumpSource = source;
-  counts.total++; counts.today++; counts.date=new Date().toDateString(); saveCounts(); broadcast('state',fullState()); res.json(counts);
-  // every counted chest advances the treasure hunt
-  pushBumpTime(now);
-  for (const it of TREASURE_ITEMS) treasure.chestsSince[it.id]++;
-  saveTreasure();
-});
 app.post('/api/treasure', (req, res) => {  const { item } = req.body || {};
   const it = TREASURE_ITEMS.find(t => t.id === item);
   if (!it) { res.status(400).json({ error: 'unknown treasure' }); return; }
   markTreasureFound(it, 'manual');
   res.json({ ok: true });
-});
-// Screen-probe input: main.js posts the OCR text of the prize reveal banner.
-// Loopback only — the tunnel allowlist carries no POST routes, so this is
-// never reachable from the public overlay URL.
-app.post('/api/treasure/auto', (req, res) => {
-  const { text } = req.body || {};
-  if (!autoFound) { res.json({ ok: false, reason: 'auto-found off' }); return; }
-  const id = resolvePrize(text, currentWeek());
-  if (!id) { res.json({ ok: false, reason: 'no match' }); return; }
-  const it = TREASURE_ITEMS.find((t) => t.id === id);
-  if (!it) { res.json({ ok: false, reason: 'unknown item' }); return; }
-  const now = Date.now();
-  if (now - (lastAutoAt[id] || 0) < AUTO_COOLDOWN_MS) {
-    res.json({ ok: false, reason: 'cooldown', id });
-    return;
-  }
-  lastAutoAt[id] = now;
-  markTreasureFound(it, 'ocr');
-  res.json({ ok: true, id, name: it.name });
 });
 // clear the found history (items overlay) — dry counters stay untouched
 app.post('/api/treasure/reset', (req, res) => {
@@ -361,11 +271,9 @@ app.post('/api/adjust', (req, res) => { const v=parseInt(req.body.amount)||0; co
 app.post('/api/reset',  (req, res) => { const{field}=req.body; if(field==='today')counts.today=0; if(field==='all'){counts.total=0;counts.today=0;} saveCounts(); broadcast('state',fullState()); res.json(counts); });
 app.get('/api/state',   (req, res) => res.json(fullState()));
 app.post('/api/config', (req, res) => {
-  const { dedupeMs: d, treasureHour: h, autoFound: a } = req.body || {};
-  if (Number.isFinite(d) && d >= 0 && d <= 5000) dedupeMs = d | 0;
+  const { treasureHour: h } = req.body || {};
   if (typeof h === 'boolean') { treasureHour = h; saveTreasure(); broadcast('state', fullState()); }
-  if (typeof a === 'boolean') { autoFound = a; saveTreasure(); broadcast('state', fullState()); }
-  res.json({ dedupeMs, treasureHour, autoFound });
+  res.json({ treasureHour });
 });
 
 // Override the weekly schedule with a specific Treasure Hour (only needed when
@@ -425,46 +333,44 @@ app.get('/img/treasure/:file', async (req, res) => {
   }
 });
 
-// ── replay-based chest counting (replay.js) ──
+// ── replay-based chest counting (replay.js) — the only detector ──
 // Parses finished match replays Fortnite saved on disk and credits the chests
-// the recording player opened/broken with their pickaxe. The live tap-gate is
-// the instant counter; the replay is the authoritative per-match audit.
+// the recording player opened or broke. No other source exists: nothing here
+// watches the keyboard, the screen or the audio.
 const replayWatcher = require('./replay.js');
 
 replayWatcher.start({
   base: BASE,
   dataDir: DATA_DIR,   // replay-history.json lives with the other user data
-  getSnapshot: () => ({ total: counts.total, today: counts.today }),
   onMatch: (match) => {
-    if (match.added > 0) {
+    // the replay is the only counter: every chest it attributes to the
+    // recording player is added once, when the file finishes parsing
+    if (match.ok && match.ownChests > 0) {
       // old backfilled matches only add to the lifetime total; matches from
       // today count toward today's number too (date lives in the filename)
       const d = (match.file.match(/(\d{4})\.(\d{2})\.(\d{2})/) || []);
       const isToday = d.length === 4 &&
         new Date(+d[1], +d[2] - 1, +d[3]).toDateString() === new Date().toDateString();
-      counts.total += match.added;
-      if (isToday) counts.today += match.added;
+      counts.total += match.ownChests;
+      if (isToday) counts.today += match.ownChests;
       counts.date = new Date().toDateString();
       saveCounts();
-      // replay-audit bumps use one shared timestamp; they happen after the
-      // match window closed, so they can't inflate a later window's match
-      const now = Date.now();
-      for (let i = 0; i < match.added; i++) pushBumpTime(now);
-      for (const it of TREASURE_ITEMS) treasure.chestsSince[it.id] += match.added;
+      for (const it of TREASURE_ITEMS) treasure.chestsSince[it.id] += match.ownChests;
       saveTreasure();
       broadcast('state', fullState());
     }
     broadcast('replay', match);
   },
-  getLiveDuring: (startMs, endMs) => {
-    // how many chests the live tap-gate counted inside this match's window
-    const from = startMs - 120000, to = endMs + 300000;
-    return bumpTimes.filter((t) => t >= from && t <= to).length;
-  },
   log: (msg) => console.log(msg),
 });
 
 app.get('/api/replays', (req, res) => res.json(replayWatcher.status()));
+// Re-scan the Demos folder for .replay files the watcher has not read yet
+// (a file copied in, or a parse that gave up). Returns the same status shape.
+app.post('/api/replays/scan', (req, res) => {
+  const queued = replayWatcher.scan();
+  res.json({ ...replayWatcher.status(), queued });
+});
 
 // loopback only: the tunnel is the one deliberate way out, and it goes through
 // cloudflared — nothing else on the LAN needs to reach this port

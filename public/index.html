@@ -48,7 +48,7 @@
     </button>
   </nav>
   <div class="rail-foot">
-    <i class="rail-dot" id="railChestDot" title="Chest detection"></i>
+    <i class="rail-dot" id="railChestDot" title="Replay watcher"></i>
   </div>
 </aside>
 
@@ -56,14 +56,8 @@
   <!-- ══ topbar ══════════════════════════════════════════════════════ -->
   <header class="topbar">
     <h1>Chest <em>Counter</em></h1>
-    <div class="pill" id="chipListener" title="Global key listener">
-      <i class="dot" id="chipListenerDot"></i><span id="chipListenerText">Listener</span>
-    </div>
-    <div class="pill" id="chipFocus" title="Focused app">
-      <i class="dot" id="chipFocusDot"></i><span id="chipFocusText">Focus</span>
-    </div>
-    <div class="pill" id="chipSound" title="Chest-open sound listener">
-      <i class="dot" id="chipSoundDot"></i><span id="chipSoundText">Audio</span>
+    <div class="pill" id="chipReplay" title="Replay watcher">
+      <i class="dot" id="chipReplayDot"></i><span id="chipReplayText">Replays</span>
     </div>
   </header>
 
@@ -74,11 +68,11 @@
 
       <div class="hero">
         <div class="hero-top">
-          <span class="label">Total chests · click to add one</span>
+          <span class="label">Total chests · from replays</span>
           <span class="tag gold" id="heroWeekTag">week —</span>
         </div>
         <div class="hero-main">
-          <div class="hero-num" id="numTotal" onclick="doBump()">0</div>
+          <div class="hero-num" id="numTotal">0</div>
           <div class="hero-side">
             <span class="k">Today</span>
             <span class="v" id="numToday">0</span>
@@ -88,109 +82,36 @@
         <div class="hero-ring" id="heroRing"></div>
         <div class="spark" id="heroSpark"></div>
         <div class="hero-stats">
-          <div><b class="gold" id="numHour">0</b><span>chests / hr</span></div>
+          <div><b class="gold" id="numAvg">0</b><span>per match</span></div>
+          <div><b id="numMatches">0</b><span>matches</span></div>
           <div><b id="numWeek">—</b><span>week</span></div>
-          <div><b class="blue" id="numThrHour">—</b><span>treasure hour</span></div>
-          <div><b id="numRate">—</b><span>live sources</span></div>
+          <div><b class="blue" id="numLast">—</b><span>last match</span></div>
         </div>
       </div>
 
-      <!-- sensors -->
+      <!-- the only detector -->
       <div class="card">
         <div class="card-head">
-          <h2>What it is watching</h2>
-          <span class="tag" id="modeBadge" onclick="toggleSmart()" title="Switch detection mode">Smart Tap</span>
+          <h2>Replay watcher</h2>
+          <span class="tag" id="replayBadge">off</span>
+          <button class="btn sm" id="btnRescan" onclick="rescan(this)">Rescan</button>
         </div>
-        <div class="sensors">
-          <div class="sensor">
-            <div class="s-top"><i id="sKeyDot"></i><span class="s-name">Key</span></div>
-            <span class="s-val" id="sKey">listening</span>
-          </div>
-          <div class="sensor">
-            <div class="s-top"><i id="sPromptDot"></i><span class="s-name">Prompt</span></div>
-            <span class="s-val" id="sPrompt">screen</span>
-          </div>
-          <div class="sensor">
-            <div class="s-top"><i id="sSoundDot"></i><span class="s-name">Audio</span></div>
-            <span class="s-val" id="sSound">idle</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- detection controls -->
-      <div class="card">
-        <div class="card-head">
-          <h2>Detection</h2>
-          <span class="sub" id="keyStatusKey">E</span>
-        </div>
-
         <div class="rowlist">
           <div class="row">
             <div class="r-text">
-              <div class="r-title">Listen for the interact key</div>
-              <div class="r-desc" id="keyStatus">Global listener active — press <b>E</b> in game</div>
+              <div class="r-title" id="replayStatus">Looking for the replay folder…</div>
+              <div class="r-desc" id="replayFolder">Fortnite\\Saved\\Demos</div>
             </div>
-            <label class="switch"><input type="checkbox" id="listenerSwitch" checked onchange="toggleHook(this.checked)"><span class="track"></span></label>
-          </div>
-
-          <div class="row">
-            <div class="r-text">
-              <div class="r-title">Require the chest prompt</div>
-              <div class="r-desc" id="promptStatus">Screen watcher — checking…</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="promptSwitch" checked onchange="onPromptGate(this.checked)"><span class="track"></span></label>
-          </div>
-
-          <div class="row">
-            <div class="r-text">
-              <div class="r-title">Listen for chest breaks</div>
-              <div class="r-desc" id="soundStatus">Reads the game's own open jingle — counts chests you shoot or swing open without pressing <b>E</b></div>
-            </div>
-            <label class="switch"><input type="checkbox" id="soundSwitch" checked onchange="onSoundDetect(this.checked)"><span class="track"></span></label>
+            <i class="dot" id="replayDot"></i>
           </div>
         </div>
-
-        <div class="meter mt10">
-          <div class="m-top">
-            <span class="m-lab">Open-sound match</span>
-            <span class="m-num" id="meterNum">0.00</span>
-          </div>
-          <div class="m-bar"><div class="m-fill" id="meterFill"></div></div>
-          <div class="m-hint" id="meterHint">waiting for the game's audio…</div>
+        <div class="trio mt10">
+          <div><b id="rpOwn">0</b><span>chests counted</span></div>
+          <div><b class="blue" id="rpMatches">0</b><span>matches</span></div>
+          <div><b class="green" id="rpAvg">0</b><span>per match</span></div>
         </div>
-
-        <div class="keybox mt10">
-          <div class="keycap" id="keyDisplay">E</div>
-          <button class="btn sm" id="keyCapBtn" onclick="captureKey()">Change key</button>
-          <button class="btn sm" id="btnSoundTest" onclick="runSoundTest()">Test listener</button>
-        </div>
-
-        <details class="tune mt10">
-          <summary><i class="chev"></i>Tuning</summary>
-          <div class="tune-body">
-            <div class="range-row">
-              <div class="range-top"><span class="r-lab">Tap window · shortest</span><span class="r-val" id="tapMinVal">80 ms</span></div>
-              <input type="range" id="tapMinSlider" min="40" max="400" step="10" value="80" oninput="onSlider('tapMin',this)">
-            </div>
-            <div class="range-row">
-              <div class="range-top"><span class="r-lab">Tap window · longest</span><span class="r-val" id="tapMaxVal">900 ms</span></div>
-              <input type="range" id="tapMaxSlider" min="400" max="2500" step="50" value="900" oninput="onSlider('tapMax',this)">
-            </div>
-            <div class="range-row">
-              <div class="range-top"><span class="r-lab">Legacy hold duration</span><span class="r-val" id="holdMsVal">3000 ms</span></div>
-              <input type="range" id="holdMsSlider" min="1000" max="5000" step="250" value="3000" oninput="onSlider('holdMs',this)">
-            </div>
-            <div class="range-row">
-              <div class="range-top"><span class="r-lab">Duplicate merge window</span><span class="r-val" id="dedupeVal">900 ms</span></div>
-              <input type="range" id="dedupeSlider" min="300" max="2000" step="50" value="900" oninput="onSlider('dedupeMs',this)">
-            </div>
-            <div class="range-row">
-              <div class="range-top"><span class="r-lab">Sound match threshold</span><span class="r-val" id="soundSensVal">0.80</span></div>
-              <input type="range" id="soundSensSlider" min="50" max="95" step="1" value="80" oninput="onSlider('audioSens',this)">
-            </div>
-            <div class="note" id="modeNote"><b>Smart Tap</b>: a quick press counts on release; presses longer than the longest window are ignored, so looting menus never count.</div>
-          </div>
-        </details>
+        <div class="list mt10" id="replayList"></div>
+        <div class="note mt10">Fortnite writes a <code>.replay</code> after every match. The file is parsed in a separate process and every chest the recording player opened or broke is added once — no other detector runs.</div>
       </div>
 
       <!-- count sound -->
@@ -223,7 +144,6 @@
         <div class="card-head">
           <h2>Pirate Treasure</h2>
           <span class="tag gold" id="thrBadge" style="display:none;">Hour · boosted</span>
-          <span class="sub" id="thrRate">— / hr</span>
         </div>
 
         <div class="srcrow">
@@ -241,18 +161,11 @@
             </div>
             <label class="switch"><input type="checkbox" id="thrHourSwitch" onchange="toggleTreasureHour(this.checked)"><span class="track"></span></label>
           </div>
-          <div class="row">
-            <div class="r-text">
-              <div class="r-title">Read prize banner</div>
-              <div class="r-desc">Marks the tier the reveal names</div>
-            </div>
-            <label class="switch"><input type="checkbox" id="thrAutoSwitch" onchange="toggleAutoFound(this.checked)"><span class="track"></span></label>
-          </div>
         </div>
 
         <div class="list mt10" id="thrRows" style="max-height:none;gap:6px;"></div>
 
-        <div class="note mt10">Odds come from <b>fortnite.bot/treasure</b> and refresh on their own every few hours — the tag above says where the current numbers came from. <b>Dry</b> counts chests since your last find of that tier — negative "to go" means you're statistically overdue. <b>Read prize banner</b> marks the tier from the on-screen reveal; the Found button is always there for anything it misses.</div>
+        <div class="note mt10">Odds come from <b>fortnite.bot/treasure</b> and refresh on their own every few hours — the tag above says where the current numbers came from. <b>Dry</b> counts chests since your last find of that tier — negative "to go" means you're statistically overdue. <b>Found</b> is a manual button: the replay parser never guesses a prize tier.</div>
         <div class="hstack mt8">
           <button class="btn sm" onclick="clearFinds()">Clear finds</button>
           <span class="note" style="margin:0;">feeds the Items overlay</span>
@@ -300,24 +213,25 @@
       <div class="card">
         <div class="card-head">
           <h2>Replay audit</h2>
-          <span class="tag" id="replayBadge">off</span>
+          <span class="tag" id="replayBadge2">off</span>
+          <button class="btn sm" onclick="rescan(this)">Rescan</button>
         </div>
         <div class="rowlist">
           <div class="row">
             <div class="r-text">
-              <div class="r-title" id="replayStatus">Watching for finished matches…</div>
-              <div class="r-desc">Reads the <code>.replay</code> Fortnite writes after each match — no game access</div>
+              <div class="r-title" id="replayStatus2">Looking for the replay folder…</div>
+              <div class="r-desc" id="replayFolder2">Reads the <code>.replay</code> Fortnite writes after each match — no game access</div>
             </div>
-            <i class="dot" id="replayDot"></i>
+            <i class="dot" id="replayDot2"></i>
           </div>
         </div>
         <div class="trio mt10">
-          <div><b id="rpOwn">0</b><span>opened</span></div>
-          <div><b class="green" id="rpAdded">0</b><span>added by audit</span></div>
-          <div><b class="blue" id="rpMatches">0</b><span>matches</span></div>
+          <div><b id="rpOwn2">0</b><span>chests counted</span></div>
+          <div><b class="blue" id="rpMatches2">0</b><span>matches</span></div>
+          <div><b class="green" id="rpAvg2">0</b><span>per match</span></div>
         </div>
-        <div class="list mt10" id="replayList"></div>
-        <div class="note mt10">A chest counts once: the search it carried, or the destruction the replay can attribute to you. Breaks the replay cannot name — a chest shot from range — are caught live by the chest-break listener on the Live tab.</div>
+        <div class="list mt10" id="replayList2"></div>
+        <div class="note mt10">A chest counts once: the search it carried, or the destruction the replay can attribute to you. <b>Rescan</b> re-reads the folder for files the watcher has not parsed yet — a match still being written is picked up on the next pass.</div>
       </div>
 
     </section>
@@ -404,11 +318,10 @@
       <div class="card">
         <div class="card-head"><h2>How counting works</h2></div>
         <div class="note">
-          <b>Key listener</b> — a passive <code>WH_KEYBOARD_LL</code> hook reads the key you bound to interact. It never sends input.<br/><br/>
-          <b>Prompt watcher</b> — Windows OCR reads a crop of the screen for <i>Search Chest</i>, so a tap only counts when a chest is really in range.<br/><br/>
-          <b>Break listener</b> — the app captures its own playback device (loopback, the same trick OBS uses) and correlates the audio against the chest-open jingle. A chest you shoot or swing open plays that jingle even though there is no prompt text to read.<br/><br/>
-          <b>Replay audit</b> — after each match the <code>.replay</code> file is parsed in a separate process and any chest the live counters missed is added.<br/><br/>
-          Nothing here touches the Fortnite process: no memory read, no injection, no DLL, no driver, no input automation, no account.
+          <b>Replays are the only detector.</b> After each match Fortnite writes a <code>.replay</code> into <code>Documents\Fortnite\Saved\Demos</code>. The app parses that file in a separate process and counts the chests the recording player opened or broke with their pickaxe.<br/><br/>
+          <b>One source, one number.</b> A chest the parser can attribute to you is added once, when the file finishes parsing. Matches from today also move today's number; backfilled matches only move the lifetime total.<br/><br/>
+          <b>Corrections are manual.</b> The Set, Adjust and Reset controls above write the counter directly — nothing else can add to it. A match the parser could not read stays in the failure list and is retried on the next scan.<br/><br/>
+          <b>Turn replays on</b> in Fortnite › Settings › Replays so the game saves the files. Nothing here touches the Fortnite process: no memory read, no injection, no DLL, no driver, no input automation, no account.
         </div>
       </div>
 
@@ -426,7 +339,6 @@
   <div class="jp-sub" id="jpSub">Chest logged — keep hunting</div>
 </div>
 
-<script src="/audio-detect.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

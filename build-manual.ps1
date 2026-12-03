@@ -47,8 +47,6 @@ $res = Join-Path $out 'resources'
 Copy-Item -Recurse (Join-Path $root 'public') (Join-Path $res 'public')
 New-Item -ItemType Directory -Force (Join-Path $res 'build') | Out-Null
 Copy-Item (Join-Path $root 'build\icon.ico') (Join-Path $res 'build\icon.ico')
-Copy-Item (Join-Path $root 'hook.ps1') (Join-Path $res 'hook.ps1')
-Copy-Item (Join-Path $root 'chest-probe.ps1') (Join-Path $res 'chest-probe.ps1')
 Copy-Item -Recurse (Join-Path $root 'replay-reader') (Join-Path $res 'replay-reader')
 Copy-Item -Recurse (Join-Path $root 'oodle-ooz') (Join-Path $res 'oodle-ooz')
 # the tunnel helper is optional at build time — the app downloads it on first

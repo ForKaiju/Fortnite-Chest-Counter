@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please search the [existing issues](../../issues?q=is%3Aissue) first — most counting problems are a keybind or prompt-gate setting.
+        Please search the [existing issues](../../issues?q=is%3Aissue) first — most counting problems are a replay the parser could not read, or replays not being recorded.
   - type: textarea
     id: what
     attributes:

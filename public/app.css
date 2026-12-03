@@ -6,9 +6,9 @@
  *
  * The old panel stacked full-width cards of "status pill + switch" rows and
  * four always-visible sliders. This one keeps the same controls but gives
- * them a hierarchy: a sensor grid you can read at a glance, switches that sit
- * on their own line, and every tuning slider folded into a collapsed
- * <details> so the default view is status, not knobs.
+ * them a hierarchy: the counter at the top, the replay watcher under it, and
+ * every knob folded away. The detector itself is one thing — the replay file
+ * Fortnite writes after each match.
  */
 
 :root {
@@ -233,10 +233,8 @@ main {
   color: #fff;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 34px rgba(244, 193, 75, .28);
-  cursor: pointer;
   transition: transform .1s;
 }
-.hero-num:active { transform: scale(.985); }
 .hero-num.bump { animation: heroBump .45s cubic-bezier(.34, .08, .22, 1); }
 @keyframes heroBump {
   0% { transform: scale(1.14); color: var(--gold); }
@@ -248,8 +246,8 @@ main {
 .hero-side .v { font-size: 19px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; line-height: 1; }
 
 .hero-chest {
-  position: absolute; right: 12px; bottom: 8px;
-  width: 78px; height: 78px;
+  position: absolute; right: 14px; bottom: 70px;
+  width: 74px; height: 74px;
   object-fit: contain;
   opacity: .95;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .55));
@@ -265,8 +263,8 @@ main {
   100% { transform: scale(1) rotate(0); }
 }
 .hero-ring {
-  position: absolute; right: 6px; bottom: 0;
-  width: 90px; height: 90px;
+  position: absolute; right: 8px; bottom: 54px;
+  width: 86px; height: 86px;
   border-radius: 50%;
   border: 2px solid rgba(255, 200, 60, .85);
   opacity: 0;
@@ -278,7 +276,7 @@ main {
   100% { opacity: 0; transform: scale(1.35); }
 }
 
-.spark { position: absolute; right: 46px; bottom: 40px; width: 0; height: 0; pointer-events: none; }
+.spark { position: absolute; right: 48px; bottom: 94px; width: 0; height: 0; pointer-events: none; }
 .spark i {
   position: absolute; border-radius: 50%; opacity: 0;
 }
@@ -307,37 +305,6 @@ main {
   font-size: 8.5px; font-weight: 700; letter-spacing: .9px;
   text-transform: uppercase; color: var(--dim);
 }
-
-/* ── sensor grid ────────────────────────────────────────────────────── */
-
-.sensors { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-
-.sensor {
-  display: flex; flex-direction: column; gap: 5px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 9px 10px;
-  cursor: default;
-}
-.sensor .s-top { display: flex; align-items: center; gap: 6px; }
-.sensor .s-top i {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: #3a404c; flex-shrink: 0;
-  transition: background .25s, box-shadow .25s;
-}
-.sensor .s-top i.on { background: var(--green); box-shadow: 0 0 8px rgba(47, 212, 126, .8); }
-.sensor .s-top i.live { background: var(--gold); box-shadow: 0 0 9px rgba(244, 193, 75, .9); }
-.sensor .s-top i.error { background: var(--red); box-shadow: 0 0 9px rgba(255, 77, 100, .8); }
-.sensor .s-name {
-  font-size: 9px; font-weight: 700; letter-spacing: .8px;
-  text-transform: uppercase; color: var(--dim);
-}
-.sensor .s-val {
-  font-size: 11px; font-weight: 600; color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.sensor .s-val.dim { color: var(--dim); font-weight: 500; }
 
 /* ── switch rows ────────────────────────────────────────────────────── */
 
@@ -450,37 +417,7 @@ input[type=number] { text-align: center; font-size: 14px; font-variant-numeric: 
 }
 .ok-flash.show { opacity: 1; }
 
-/* ── sliders (inside "Tuning") ──────────────────────────────────────── */
-
-details.tune {
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, .012);
-  overflow: hidden;
-}
-details.tune > summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 10px 12px;
-  display: flex; align-items: center; gap: 8px;
-  font-size: 10.5px; font-weight: 700; letter-spacing: .5px;
-  color: var(--muted);
-  user-select: none;
-}
-details.tune > summary::-webkit-details-marker { display: none; }
-details.tune > summary:hover { color: var(--text); }
-details.tune > summary .chev {
-  width: 11px; height: 11px;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  transform: rotate(45deg);
-  transition: transform .18s;
-  margin-right: 2px;
-  flex-shrink: 0;
-}
-details.tune[open] > summary .chev { transform: rotate(-135deg); }
-details.tune[open] > summary { border-bottom: 1px solid var(--line); color: var(--text); }
-details.tune .tune-body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+/* ── sliders (count sound) ──────────────────────────────────────────── */
 
 .range-row { display: flex; flex-direction: column; gap: 7px; }
 .range-top { display: flex; align-items: baseline; gap: 8px; }
@@ -518,28 +455,6 @@ input[type=range]::-webkit-slider-thumb {
 }
 input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.12); }
 input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(244, 193, 75, .25); }
-
-/* ── meter (audio match confidence) ─────────────────────────────────── */
-
-.meter {
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--bg-2);
-}
-.meter .m-top { display: flex; align-items: baseline; gap: 8px; }
-.meter .m-lab { font-size: 9px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; color: var(--dim); flex: 1; }
-.meter .m-num { font-size: 14px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
-.meter .m-num.hit { color: var(--gold); }
-.meter .m-bar { height: 6px; border-radius: 3px; background: #1b1f27; overflow: hidden; }
-.meter .m-fill {
-  height: 100%; width: 0%;
-  background: linear-gradient(90deg, var(--blue), var(--gold));
-  border-radius: 3px;
-  transition: width .12s linear;
-}
-.meter .m-hint { font-size: 9.5px; color: var(--dim); }
 
 /* ── lists ──────────────────────────────────────────────────────────── */
 
@@ -704,24 +619,6 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rg
 .note { font-size: 10px; line-height: 1.65; color: var(--dim); }
 .note b { color: var(--muted); font-weight: 600; }
 .note code { font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; color: var(--muted); }
-
-/* keybind */
-.keybox { display: flex; align-items: center; gap: 8px; }
-.keycap {
-  flex: 1;
-  height: 40px;
-  display: grid; place-items: center;
-  background: var(--bg-2);
-  border: 1px solid var(--line-2);
-  border-radius: 9px;
-  font-size: 15px; font-weight: 800; letter-spacing: 1.5px;
-  color: var(--gold); text-transform: uppercase;
-}
-.keycap.listening { border-color: rgba(255, 77, 100, .6); color: var(--red); animation: listenPulse 1.1s infinite; }
-@keyframes listenPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 100, .35); }
-  50% { box-shadow: 0 0 0 7px rgba(255, 77, 100, .05); }
-}
 
 /* ── toast + jackpot ────────────────────────────────────────────────── */
 

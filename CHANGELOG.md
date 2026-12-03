@@ -2,6 +2,28 @@
 
 All notable changes to Chest Counter are documented here.
 
+## [1.4.0] - 2026-12-03
+
+### Changed
+- **Replays are the only detector.** The keyboard hook, the OCR prompt gate, the prize-banner reader and the loopback audio listener are gone. Every chest on screen now comes from the `.replay` file Fortnite writes after a match, parsed in a separate process. One source, one number.
+- **The counter is the replay audit.** Each parsed match adds its `ownChests` once — the chests the recording player opened or broke. Matches dated today also move today's number; backfilled matches only move the lifetime total. The old live-versus-replay subtraction is gone because there is no live counter left to subtract.
+- **Prize Found is manual.** The reveal-banner OCR pass is removed, along with `autoFound` and `prizeRegion`. Winning is decided on Epic's servers, the parser counts chests rather than rewards, and the **Found** button is the honest way to mark a tier.
+- **New replay stats.** The Live hero shows chests per match, matches read, the week and how long ago the last match landed. The Replays tab (and the Live watcher card) show chests counted / matches / per match.
+- **Rescan.** `POST /api/replays/scan` re-reads the Demos folder for files the watcher has not parsed yet, exposed as a **Rescan** button on the Live and Replays tabs.
+- **`config.json` is smaller.** Only `sfxOn`, `sfxVol` and `tunnelOn` remain — the tunnel toggle now persists across restarts, so the TikTok bridge comes back the way you left it.
+- The panel's Live tab is the hero, the replay watcher and the count sound; Settings gained a plain-language **How counting works** card. Sensor grid, tuning sliders and the key capture box are gone with the code behind them.
+- The Treasure tab no longer prints a chests-per-hour rate — the replay source has no live rate to report.
+
+### Removed
+- `hook.ps1` — the low-level keyboard listener.
+- `chest-probe.ps1` — the Windows OCR prompt/banner watcher.
+- `public/audio-detect.js` — the loopback chest-break matcher.
+- `POST /api/bump`, `POST /api/treasure/auto`, the bump-time dedupe window and `chestsPerHour`.
+- `keyVK`, `keyName`, `smartMode`, `tapMin`, `tapMax`, `holdMs`, `dedupeMs`, `promptGate`, `soundDetect`, `audioSens`, `prizeRegion` and `autoFound` from the config and state surface.
+
+### Security
+- Nothing changed on the boundary: the server still binds `127.0.0.1`, the tunnel allowlist is unchanged, and there is no process handle, no memory read, no injection and no input automation. The app is now strictly read-only on the replay files Fortnite writes for its own replay feature.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added
