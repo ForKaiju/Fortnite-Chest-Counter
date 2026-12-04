@@ -205,8 +205,10 @@ function run(file, args) {
 
 function writeSwapScript({ src, dst, exeName }) {
   const script = path.join(WORK_DIR, 'apply-update.cmd');
-  const payloadRoot = WORK_DIR;
-  const q = (s) => `"${s}"`;
+  // Wait for this process to exit with PowerShell, not `tasklist | find`:
+  // find.exe can block forever on an inherited pipe once the app is gone.
+  const wait = `powershell -NoProfile -ExecutionPolicy Bypass -Command ` +
+    `"$end=(Get-Date).AddSeconds(180); while ((Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 400 }"`;
   const body = [
     '@echo off',
     'setlocal',
@@ -215,12 +217,7 @@ function writeSwapScript({ src, dst, exeName }) {
     `set "EXE=${exeName}"`,
     `set "LOG=${LOG_FILE}"`,
     `set "FAIL=${FAIL_MARKER}"`,
-    ':wait',
-    `tasklist /FI "PID eq ${process.pid}" 2>nul | find "${process.pid}" >nul`,
-    'if not errorlevel 1 (',
-    '  ping -n 2 127.0.0.1 >nul',
-    '  goto wait',
-    ')',
+    wait,
     'robocopy "%SRC%" "%DST%" /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP >"%LOG%" 2>&1',
     'set RC=%ERRORLEVEL%',
     'if %RC% GEQ 8 (',
@@ -230,7 +227,9 @@ function writeSwapScript({ src, dst, exeName }) {
     '  exit /b 1',
     ')',
     'start "" "%DST%\\%EXE%"',
-    `rd /s /q ${q(payloadRoot)}`,
+    // only the extracted payload goes; the script cannot delete the folder it
+    // is running from, and the zip is overwritten by the next update anyway
+    'rd /s /q "%SRC%"',
     'exit /b 0',
     '',
   ].join('\r\n');
