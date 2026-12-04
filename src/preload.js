@@ -8,4 +8,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   tunnelState: () => ipcRenderer.invoke('tunnel-state'),
   onTunnelUrl: (cb) => ipcRenderer.on('tunnel-url', (e, url) => cb(url)),
   onTunnelState: (cb) => ipcRenderer.on('tunnel-state', (e, state) => cb(state)),
+  updateState: () => ipcRenderer.invoke('update-state'),
+  updateCheck: () => ipcRenderer.invoke('update-check'),
+  updateInstall: () => ipcRenderer.invoke('update-install'),
+  updateOpen: () => ipcRenderer.invoke('update-open'),
+  onUpdateState: (cb) => ipcRenderer.on('update-state', (e, state) => cb(state)),
 });

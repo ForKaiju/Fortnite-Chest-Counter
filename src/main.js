@@ -81,8 +81,22 @@ bridge.setNotifier((event, data) => {
   if (data.on && data.url) mainWindow.webContents.send('tunnel-url', data.url);
 });
 
-function getResourcePath(...parts) {
-  // Works in dev AND in packaged --asar build
+// ── in-app updater (updater.js — GitHub releases) ──
+// Packaged builds check the public release feed, download the new zip, verify
+// it against SHA256SUMS.txt and hand the swap to a detached script.
+const updater = require('./updater.js');
+const APP_VERSION = require('../package.json').version;
+
+function installInfo() {
+  const exe = app.getPath('exe');
+  return { installDir: path.dirname(exe), exeName: path.basename(exe) };
+}
+function sendUpdateState(s) {
+  if (!mainWindow) return;
+  try { mainWindow.webContents.send('update-state', s); } catch (e) { /* window closing */ }
+}
+
+function getResourcePath(...parts) {  // Works in dev AND in packaged --asar build
   if (app.isPackaged) {
     // resources are OUTSIDE the asar, in resources/
     return path.join(process.resourcesPath, ...parts);
@@ -156,6 +170,10 @@ function createTray() {
     { label: '✦ Treasure Items Preview', click: () => openOverlayWindow('items') },
     { label: '✦ Weekly Prizes Preview', click: () => openOverlayWindow('week') },
     { type: 'separator' },
+    { label: '⟳ Check for Updates', click: () => {
+      updater.check();
+      if (mainWindow) mainWindow.show(); else createWindow();
+    } },
     { label: 'Quit',               click: () => app.quit() },
   ]));
   tray.on('double-click', () => { if (mainWindow) mainWindow.show(); else createWindow(); });
@@ -194,6 +212,21 @@ ipcMain.handle('tunnel-toggle', (e, on) => {
 
 ipcMain.handle('tunnel-state', () => bridge.status());
 
+// ── updater IPC ──
+ipcMain.handle('update-state', () => updater.state());
+ipcMain.handle('update-check', () => updater.check());
+ipcMain.handle('update-open', () => {
+  const url = updater.state().url;
+  if (url) shell.openExternal(url);
+  return true;
+});
+ipcMain.handle('update-install', async () => {
+  const { installDir, exeName } = installInfo();
+  const result = await updater.install({ installDir, exeName });
+  if (result && result.quit) setTimeout(() => app.quit(), 1200);
+  return result;
+});
+
 ipcMain.handle('get-config', () => ({ ...config }));
 
 // Type-checked settings patch: only the bridge opt-in.
@@ -227,6 +260,12 @@ app.whenReady().then(() => {
     createWindow();
     createTray();
     if (config.tunnelOn) bridge.enable(); // TikTok Add link wants a public https URL
+    updater.start({
+      version: APP_VERSION,
+      packaged: app.isPackaged,
+      ...installInfo(),
+      onState: sendUpdateState,
+    });
   });
 });
 
@@ -234,4 +273,4 @@ app.on('window-all-closed', () => { /* stay in tray */ });
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
-app.on('before-quit', () => { app.isQuitting = true; bridge.stop(); });
+app.on('before-quit', () => { app.isQuitting = true; updater.stop(); bridge.stop(); });

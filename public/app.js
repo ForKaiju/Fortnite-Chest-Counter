@@ -675,6 +675,107 @@ if (api) {
 
 // ── copy helpers ────────────────────────────────────────────────────────────
 
+// ── updates ─────────────────────────────────────────────────────────────────
+
+let updState = null;
+
+function cmpVersion(a, b) {
+  const pa = String(a || '').match(/(\d+)\.(\d+)(?:\.(\d+))?/);
+  const pb = String(b || '').match(/(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!pa || !pb) return 0;
+  const x = [+pa[1], +pa[2], +(pa[3] || 0)];
+  const y = [+pb[1], +pb[2], +(pb[3] || 0)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+  return 0;
+}
+
+function renderUpdate(s) {
+  if (!s) return;
+  updState = s;
+
+  const tag = $('updTag'), cur = $('updCurrent'), desc = $('updDesc');
+  const wrap = $('updProgressWrap'), bar = $('updProgressBar');
+  const val = $('updProgressVal'), lab = $('updProgressLabel');
+  const checkBtn = $('updCheckBtn'), instBtn = $('updInstallBtn'), notesBtn = $('updNotesBtn');
+  const dot = $('railUpdateDot');
+
+  const newer = !!(s.latest && s.current && cmpVersion(s.latest, s.current) > 0);
+  const busy = s.status === 'checking' || s.status === 'downloading' || s.status === 'installing';
+
+  if (cur) cur.textContent = s.current ? 'v' + s.current : '—';
+  if (dot) dot.classList.toggle('on', newer);
+
+  if (tag) {
+    const map = {
+      dev:         ['dev build', ''],
+      idle:        ['checking', ''],
+      checking:    ['checking', ''],
+      current:     ['up to date', 'green'],
+      available:   ['v' + (s.latest || '?') + ' out', 'gold'],
+      downloading: ['downloading', 'gold'],
+      installing:  ['installing', 'gold'],
+      error:       ['update error', 'red'],
+    };
+    const [text, cls] = map[s.status] || ['checking', ''];
+    tag.textContent = text;
+    tag.className = 'tag' + (cls ? ' ' + cls : '');
+  }
+
+  if (desc) {
+    if (s.status === 'dev') desc.textContent = 'Running from source. Updates install in the packaged app.';
+    else if (s.status === 'checking') desc.textContent = 'Checking GitHub for the latest release…';
+    else if (s.status === 'current') desc.textContent = 'You are on the latest release.';
+    else if (s.status === 'available') desc.textContent = 'v' + s.latest + ' is out — download and restart, your counters stay put.';
+    else if (s.status === 'downloading') desc.textContent = 'Downloading the release zip and checking its SHA-256…';
+    else if (s.status === 'installing') desc.textContent = 'Installing — Chest Counter closes and reopens by itself.';
+    else if (s.status === 'error') desc.textContent = s.error || 'The update check failed.';
+    else desc.textContent = 'Checking GitHub for the latest release…';
+  }
+
+  const showBar = s.status === 'downloading' || s.status === 'installing';
+  if (wrap) wrap.hidden = !showBar;
+  if (bar) bar.style.width = (showBar ? Math.max(2, s.progress || 0) : 0) + '%';
+  if (val) val.textContent = (s.progress || 0) + '%';
+  if (lab) lab.textContent = s.status === 'installing' ? 'Installing' : 'Downloading';
+
+  if (checkBtn) {
+    checkBtn.disabled = busy;
+    checkBtn.textContent = s.status === 'checking' ? 'Checking…' : 'Check now';
+  }
+  if (instBtn) {
+    instBtn.hidden = !(newer && s.canInstall);
+    instBtn.disabled = busy;
+    instBtn.textContent = s.status === 'installing' ? 'Restarting…' : 'Update & restart';
+  }
+  if (notesBtn) notesBtn.hidden = !s.url;
+}
+
+async function checkUpdate() {
+  if (!api || !api.updateCheck) return;
+  const btn = $('updCheckBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+  try {
+    renderUpdate(await api.updateCheck());
+  } catch (e) {
+    toast('update check failed', 'err');
+  }
+}
+
+async function installUpdate() {
+  if (!api || !api.updateInstall) return;
+  const s = await api.updateInstall().catch(() => null);
+  if (s) renderUpdate(s);
+}
+
+function openUpdateNotes() {
+  if (api && api.updateOpen) api.updateOpen();
+}
+
+if (api && api.updateState) {
+  api.updateState().then(renderUpdate).catch(() => {});
+  try { api.onUpdateState(renderUpdate); } catch (e) { /* older preload */ }
+}
+
 function copyUrl(id, btn) {
   const el = $(id);
   if (!el) return;
@@ -880,5 +981,5 @@ Object.assign(window, {
   toggleTreasureHour, markFound, clearFinds,
   copyUrl, copySize, previewOverlay, rescan,
   refreshOdds, buildOverlayPreviews, fitOverlayFrames,
-  onTunnel,
+  onTunnel, checkUpdate, installUpdate, openUpdateNotes,
 });

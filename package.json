@@ -1,7 +1,7 @@
 {
   "name": "chest-counter",
   "productName": "Chest Counter",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Fortnite chest counter with OBS and TikTok Live overlays - counts chests from match replays, tracks live Pirate Treasure odds, shows the next Treasure Hour.",
   "main": "src/main.js",
   "license": "MIT",

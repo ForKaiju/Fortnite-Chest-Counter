@@ -47,6 +47,7 @@ src/               The app itself
   preload.js       The only bridge between the panel and the shell
   server.js        Express server on 127.0.0.1:3333, state, API, overlays
   replay.js        The detector: watches Demos, parses each .replay
+  updater.js       GitHub release check, verified download, swap + relaunch
   bridge.js        cloudflared quick-tunnel wrapper for TikTok Live Studio
   treasure-*.js    Odds sync, Treasure Hour schedule, weekly prize crews
 public/            The panel, the five overlay pages, assets

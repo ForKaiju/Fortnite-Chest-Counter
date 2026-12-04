@@ -2,6 +2,15 @@
 
 All notable changes to Chest Counter are documented here.
 
+## [1.5.0] - 2026-12-04
+
+### Added
+- **In-app updates.** Settings → Updates reads the latest GitHub release on start and every six hours. When one is newer than the running build, a gold pip appears on the Settings rail button and the card offers **Update & restart**: the app downloads the release zip, verifies it against the published `SHA256SUMS.txt`, hands the swap to a detached script that waits for it to exit, then reopens on the new version. Counters, treasure progress and replay history live in `%APPDATA%\Chest Counter` and are untouched.
+- **Check for Updates** in the tray menu, and **Check now** on the card.
+
+### Changed
+- The updater is the only part of the app that writes to its own install folder, and it only does so after a click and a matching SHA-256.
+
 ## [1.4.1] - 2026-12-03
 
 ### Changed

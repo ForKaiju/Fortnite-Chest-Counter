@@ -111,6 +111,16 @@ body {
 .rail .rail-dot.on { background: var(--green); box-shadow: 0 0 9px rgba(47, 212, 126, .8); }
 .rail .rail-dot.attention { background: var(--gold); box-shadow: 0 0 9px rgba(244, 193, 75, .8); }
 
+/* update available — small gold pip on the settings button */
+.rail button .upd-dot {
+  position: absolute; top: 9px; right: 9px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(244, 193, 75, .9);
+  display: none;
+}
+.rail button .upd-dot.on { display: block; }
+
 /* ── main column ────────────────────────────────────────────────────── */
 
 main {
@@ -413,6 +423,22 @@ input[type=number] { text-align: center; font-size: 14px; font-variant-numeric: 
 /* ── sliders (count sound) ──────────────────────────────────────────── */
 
 .range-row { display: flex; flex-direction: column; gap: 7px; }
+
+/* updater progress */
+.progress {
+  height: 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.progress > i {
+  display: block; height: 100%; width: 0%;
+  background: linear-gradient(90deg, #e8b04b, #f7d488);
+  transition: width .2s;
+}
+
+/* hidden must beat the layout classes */
+[hidden] { display: none !important; }
 .range-top { display: flex; align-items: baseline; gap: 8px; }
 .range-top .r-lab {
   font-size: 10px; font-weight: 700; letter-spacing: .5px;

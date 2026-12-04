@@ -10,9 +10,9 @@
 
 <img src="docs/overlay.png" alt="Total chests overlay" height="150">&nbsp;&nbsp;&nbsp;&nbsp;<img src="docs/overlay-items.png" alt="Treasure items overlay" height="280">
 
-[**⬇ Download Chest-Counter-1.4.1-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
+[**⬇ Download Chest-Counter-1.5.0-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
 
-<sub>Prefer the plain folder? [`Chest-Counter-1.4.1-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.4.1-source.zip`](../../releases/latest)</sub>
+<sub>Prefer the plain folder? [`Chest-Counter-1.5.0-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.5.0-source.zip`](../../releases/latest)</sub>
 
 </div>
 
@@ -24,11 +24,12 @@ Chest Counter reads the replay Fortnite saves after each match, counts the chest
 
 ## Quick start
 
-1. Download **[`Chest-Counter-1.4.1-win-x64-portable.exe`](../../releases/latest)** and run it. The first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
+1. Download **[`Chest-Counter-1.5.0-win-x64-portable.exe`](../../releases/latest)** and run it. The first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
    > Windows may warn *"Windows protected your PC"* because the exe is unsigned: *More info → Run anyway*.
 2. Turn replays on in Fortnite — ***Settings → Game → Replays → Record Replays: On***.
 3. Play a match. The panel opens on **Live** with the watcher running; the chests appear when the match ends.
 4. Leave it running. It lives in the system tray — closing the window does not stop the counter.
+5. Future versions install from inside the app: **Settings → Updates** checks GitHub, shows the new version, and **Update & restart** replaces the files and reopens. Your counters and history are untouched.
 
 <p align="center"><img src="docs/home.png" alt="Live tab" width="620"></p>
 
@@ -41,7 +42,7 @@ Four tabs: **Live**, **Treasure**, **Overlays** and **Settings**. The header sho
 | **Live** | Total chests, today, chests per match, matches read, the week, time since the last match. Under it the replay watcher with **Rescan** and the last five matches. |
 | **Treasure** | Chests since your last drop per reward tier with live odds from [fortnite.bot/treasure](https://fortnite.bot/treasure), the next Treasure Hour with a countdown, and the weekly prize crews. **Found** marks a tier by hand. |
 | **Overlays** | Live previews of all five overlays at capture size, browser-source URLs, exact pixel sizes, and the TikTok bridge. |
-| **Settings** | Manual control of the counters, and a plain-language summary of how counting works. |
+| **Settings** | Manual control of the counters, in-app updates, and a plain-language summary of how counting works. |
 
 ## Counting
 
