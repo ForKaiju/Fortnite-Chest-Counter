@@ -692,6 +692,7 @@ function cmpVersion(a, b) {
 function renderUpdate(s) {
   if (!s) return;
   updState = s;
+  renderUpdateStrip(s);
 
   const tag = $('updTag'), cur = $('updCurrent'), desc = $('updDesc');
   const wrap = $('updProgressWrap'), bar = $('updProgressBar');
@@ -750,6 +751,169 @@ function renderUpdate(s) {
   if (notesBtn) notesBtn.hidden = !s.url;
 }
 
+// ── topbar strip ────────────────────────────────────────────────────────────
+// The same state that feeds the Settings card, rendered as one always-visible
+// line: state, version, last check, a thin progress bar while it downloads.
+
+function relChecked(ts) {
+  if (!ts) return '';
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 20) return 'checked just now';
+  if (s < 90) return 'checked 1 min ago';
+  const m = Math.round(s / 60);
+  if (m < 60) return 'checked ' + m + ' min ago';
+  const h = Math.round(m / 60);
+  if (h < 36) return 'checked ' + h + 'h ago';
+  return 'checked ' + Math.round(h / 24) + 'd ago';
+}
+
+function renderUpdateStrip(s) {
+  const strip = $('updStrip');
+  if (!strip || !s) return;
+
+  const dot = $('updStripDot'), state = $('updStripState'), ver = $('updStripVer');
+  const time = $('updStripTime'), bar = $('updStripBar');
+  const btn = $('updStripBtn'), notes = $('updStripNotes');
+
+  const newer = !!(s.latest && s.current && cmpVersion(s.latest, s.current) > 0);
+  const busy = s.status === 'checking' || s.status === 'downloading' || s.status === 'installing';
+
+  strip.classList.toggle('available', s.status === 'available');
+  strip.classList.toggle('error', s.status === 'error');
+  strip.classList.toggle('busy', s.status === 'downloading' || s.status === 'installing');
+
+  const map = {
+    dev:         ['Dev build', ''],
+    idle:        ['Checking', 'busy'],
+    checking:    ['Checking', 'busy'],
+    current:     ['Up to date', 'ok'],
+    available:   ['Update available', 'gold'],
+    downloading: ['Downloading', 'busy'],
+    installing:  ['Installing', 'busy'],
+    error:       ['Update check failed', 'red'],
+  };
+  const [text, dotCls] = map[s.status] || ['Checking', 'busy'];
+  if (state) state.textContent = text;
+  if (dot) dot.className = 'updstrip-dot' + (dotCls ? ' ' + dotCls : '');
+
+  if (ver) {
+    if (s.status === 'available' && s.latest) ver.textContent = 'v' + s.current + ' → v' + s.latest;
+    else ver.textContent = s.current ? 'v' + s.current : '';
+  }
+
+  if (time) {
+    if (s.status === 'downloading' || s.status === 'installing') time.textContent = (s.progress || 0) + '%';
+    else if (s.status === 'dev') time.textContent = '';
+    else time.textContent = s.checkedAt ? relChecked(s.checkedAt) : '';
+  }
+
+  if (bar) bar.style.width = (busy ? Math.max(2, s.progress || 0) : 0) + '%';
+
+  if (btn) {
+    btn.hidden = !(newer && s.canInstall);
+    btn.disabled = busy;
+    btn.textContent = s.status === 'installing' ? 'Restarting' : 'Update';
+  }
+  if (notes) {
+    notes.hidden = !s.url;
+    notes.textContent = newer ? "What's new" : 'Release notes';
+  }
+
+  strip.title = s.status === 'error' ? (s.error || 'Update check failed')
+    : s.status === 'available' ? 'v' + s.latest + ' is available — click for Settings → Updates'
+    : s.status === 'current' ? 'Chest Counter v' + s.current + ' is the latest release'
+    : s.status === 'dev' ? 'Running from source — updates install in the packaged app'
+    : 'Update status';
+}
+
+// Clicking the strip lands on the Settings card; the notes link opens the modal.
+function goUpdates() {
+  switchTab('settings');
+  const card = $('updCard');
+  if (!card) return;
+  card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  card.classList.remove('flash');
+  void card.offsetWidth;
+  card.classList.add('flash');
+}
+
+// GitHub release bodies are a small markdown subset: ## headings, - lists,
+// **bold**, `code`, [links](url). Escape first, then decorate.
+function renderNotes(md) {
+  const inline = (t) => esc(t)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+
+  const out = [];
+  let inList = false;
+  const closeList = () => { if (inList) { out.push('</ul>'); inList = false; } };
+  for (const raw of String(md || '').replace(/\r/g, '').split('\n')) {
+    const line = raw.trimEnd();
+    if (/^\s*\|/.test(line) || /^-{3,}\s*$/.test(line)) { closeList(); continue; }  // tables/rules: not rendered
+    const heading = line.match(/^#{2,4}\s+(.*)$/);
+    const boldOnly = line.match(/^\*\*([^*]+)\*\*:?\s*$/);   // release bodies often use **Section** alone
+    const quote = line.match(/^>\s?(.*)$/);
+    const item = line.match(/^[-*]\s+(.*)$/);
+    if (heading || boldOnly) {
+      closeList();
+      out.push('<h3>' + inline((heading || boldOnly)[1]) + '</h3>');
+    } else if (quote) {
+      closeList();
+      out.push('<p class="q">' + inline(quote[1]) + '</p>');
+    } else if (item) {
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push('<li>' + inline(item[1]) + '</li>');
+    } else {
+      if (inList) { out.push('</ul>'); inList = false; }
+      if (line.trim()) out.push('<p>' + inline(line) + '</p>');
+    }
+  }
+  if (inList) out.push('</ul>');
+  return out.join('');
+}
+
+function openNotes() {
+  const s = updState;
+  const back = $('notesModal');
+  if (!s || !back) return;
+  const newer = !!(s.latest && s.current && cmpVersion(s.latest, s.current) > 0);
+  const ver = $('notesVer'), date = $('notesDate'), body = $('notesBody'), inst = $('notesInstall');
+  if (ver) ver.textContent = s.latest ? 'v' + s.latest : 'latest';
+  if (date) {
+    date.textContent = s.publishedAt
+      ? new Date(s.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      : '';
+  }
+  if (body) body.innerHTML = renderNotes(s.notes) || '<p>No release notes were published with this build.</p>';
+  if (inst) inst.hidden = !(newer && s.canInstall);
+  back.hidden = false;
+}
+
+function closeNotes() {
+  const back = $('notesModal');
+  if (back) back.hidden = true;
+}
+
+(function wireUpdateStrip() {
+  const strip = $('updStrip');
+  if (strip) {
+    strip.addEventListener('click', goUpdates);
+    strip.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goUpdates(); }
+    });
+  }
+  const notes = $('updStripNotes');
+  if (notes) notes.addEventListener('click', (e) => { e.stopPropagation(); openNotes(); });
+  const btn = $('updStripBtn');
+  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); installUpdate(); });
+  const back = $('notesModal');
+  if (back) back.addEventListener('mousedown', (e) => { if (e.target === back) closeNotes(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNotes(); });
+  // keep "checked 4 min ago" honest without a state frame
+  setInterval(() => { if (updState) renderUpdateStrip(updState); }, 30000);
+})();
+
 async function checkUpdate() {
   if (!api || !api.updateCheck) return;
   const btn = $('updCheckBtn');
@@ -764,7 +928,9 @@ async function checkUpdate() {
 async function installUpdate() {
   if (!api || !api.updateInstall) return;
   const s = await api.updateInstall().catch(() => null);
-  if (s) renderUpdate(s);
+  if (!s) return;
+  renderUpdate(s);
+  if (s.status === 'installing') closeNotes();
 }
 
 function openUpdateNotes() {

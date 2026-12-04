@@ -29,7 +29,7 @@ Chest Counter reads the replay Fortnite saves after each match, counts the chest
 2. Turn replays on in Fortnite — ***Settings → Game → Replays → Record Replays: On***.
 3. Play a match. The panel opens on **Live** with the watcher running; the chests appear when the match ends.
 4. Leave it running. It lives in the system tray — closing the window does not stop the counter.
-5. Future versions install from inside the app: **Settings → Updates** checks GitHub, shows the new version, and **Update & restart** replaces the files and reopens. Your counters and history are untouched.
+5. Future versions install from inside the app: **Settings → Updates** checks GitHub, shows the new version, and **Update & restart** replaces the files and reopens. The top bar carries the same state on every tab — *Up to date*, *Update available*, or the download percentage — so you never have to open Settings to check. Your counters and history are untouched.
 
 <p align="center"><img src="docs/home.png" alt="Live tab" width="620"></p>
 

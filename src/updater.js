@@ -29,6 +29,7 @@ const state = {
   current: null,
   latest: null,
   notes: '',
+  publishedAt: null,
   url: null,
   progress: 0,
   error: null,
@@ -99,7 +100,8 @@ function check({ quiet = false } = {}) {
 
       setState({
         latest,
-        notes: String(release.body || '').slice(0, 1200),
+        notes: String(release.body || '').slice(0, 8000),
+        publishedAt: release.published_at || null,
         url: release.html_url || null,
         checkedAt: Date.now(),
         error: null,

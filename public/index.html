@@ -50,8 +50,20 @@
   <!-- ══ topbar ══════════════════════════════════════════════════════ -->
   <header class="topbar">
     <h1>Chest <em>Counter</em></h1>
-    <div class="pill" id="chipReplay" title="Replay watcher">
-      <i class="dot" id="chipReplayDot"></i><span id="chipReplayText">Replays</span>
+    <div class="topbar-right">
+      <div class="updstrip" id="updStrip" role="button" tabindex="0"
+           title="Update status — click to open Settings → Updates">
+        <i class="updstrip-dot" id="updStripDot"></i>
+        <span class="updstrip-state" id="updStripState">Checking</span>
+        <span class="updstrip-ver" id="updStripVer">—</span>
+        <span class="updstrip-time" id="updStripTime"></span>
+        <i class="updstrip-bar"><b id="updStripBar"></b></i>
+      </div>
+      <button class="updstrip-link" id="updStripNotes" type="button" hidden>What's new</button>
+      <button class="btn gold sm" id="updStripBtn" type="button" hidden>Update</button>
+      <div class="pill" id="chipReplay" title="Replay watcher">
+        <i class="dot" id="chipReplayDot"></i><span id="chipReplayText">Replays</span>
+      </div>
     </div>
   </header>
 
@@ -259,7 +271,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="updCard">
         <div class="card-head"><h2>Updates</h2><span class="tag" id="updTag">checking</span></div>
         <div class="rowlist">
           <div class="row">
@@ -302,6 +314,29 @@
   <img src="/assets/chest.png" alt=""/>
   <div class="jp-title" id="jpTitle">TREASURE FOUND</div>
   <div class="jp-sub" id="jpSub">Chest logged — keep hunting</div>
+</div>
+
+<!-- release notes — opened from the topbar "What's new" -->
+<div class="modal-back" id="notesModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notesTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="notesTitle">Release notes</h2>
+        <div class="modal-meta">
+          <span class="tag gold" id="notesVer">—</span>
+          <span class="sub" id="notesDate"></span>
+        </div>
+      </div>
+      <button class="modal-x" type="button" onclick="closeNotes()" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body" id="notesBody"></div>
+    <div class="modal-foot">
+      <button class="btn sm" type="button" onclick="openUpdateNotes()">Open on GitHub</button>
+      <div class="spacer"></div>
+      <button class="btn sm" type="button" onclick="closeNotes()">Close</button>
+      <button class="btn gold sm" type="button" id="notesInstall" onclick="installUpdate()">Update &amp; restart</button>
+    </div>
+  </div>
 </div>
 
 <script src="/app.js"></script>

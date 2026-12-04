@@ -1,7 +1,7 @@
 # FAQ
 
 **How do I update?**
-**Settings → Updates** shows the running version and checks GitHub for the newest release. When one is waiting, a gold pip appears on the Settings rail button — press **Update & restart** and the app downloads, verifies and swaps itself, then reopens. The tray menu has **Check for Updates** too. Totals and history live in `%APPDATA%\Chest Counter` and survive the swap.
+**Settings → Updates** shows the running version and checks GitHub for the newest release. When one is waiting, a gold pip appears on the Settings rail button and the top bar reads **Update available** — press **Update** in the strip or **Update & restart** on the card and the app downloads, verifies and swaps itself, then reopens. The tray menu has **Check for Updates** too. Totals and history live in `%APPDATA%\Chest Counter` and survive the swap.
 
 **Nothing is counted.**
 Turn replays on in Fortnite, then check the Live tab: the watcher should say *Watching Fortnite\Saved\Demos*. If it says the folder was not found, the game has never saved a replay — play one match with replays enabled. Files listed as failures were written before Fortnite closed mid-match and cannot be read.
