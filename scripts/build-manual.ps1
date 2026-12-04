@@ -5,7 +5,7 @@
 #   .\build-manual.ps1 -Full      ships cloudflared.exe so the tunnel works offline
 param([switch]$Full)
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot
 $out  = Join-Path $root 'dist\Chest Counter-win32-x64'
 $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
 
@@ -31,14 +31,8 @@ $stage = Join-Path $env:TEMP 'chest-app-stage'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory $stage | Out-Null
 Copy-Item (Join-Path $root 'package.json') $stage
-Copy-Item (Join-Path $root 'main.js')     $stage
-Copy-Item (Join-Path $root 'server.js')   $stage
-Copy-Item (Join-Path $root 'replay.js')   $stage
-Copy-Item (Join-Path $root 'bridge.js')   $stage
-Copy-Item (Join-Path $root 'preload.js')  $stage
-Copy-Item (Join-Path $root 'treasure-weeks.js')    $stage
-Copy-Item (Join-Path $root 'treasure-schedule.js') $stage
-Copy-Item (Join-Path $root 'treasure-sync.js')     $stage
+# sources live in src/ - keep the folder so package.json's "main": "src/main.js" resolves
+Copy-Item -Recurse (Join-Path $root 'src') (Join-Path $stage 'src')
 cmd /c "npm.cmd i express --omit=dev --prefix `"$stage`"" | Out-Null
 node (Join-Path $root 'node_modules\@electron\asar\bin\asar.js') pack $stage (Join-Path $out 'resources\app.asar')
 

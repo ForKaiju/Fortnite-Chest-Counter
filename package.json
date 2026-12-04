@@ -1,9 +1,9 @@
-﻿{
+{
   "name": "chest-counter",
   "productName": "Chest Counter",
   "version": "1.4.1",
   "description": "Fortnite chest counter with OBS and TikTok Live overlays - counts chests from match replays, tracks live Pirate Treasure odds, shows the next Treasure Hour.",
-  "main": "main.js",
+  "main": "src/main.js",
   "license": "MIT",
   "author": "ForKaiju",
   "homepage": "https://github.com/ForKaiju/Fortnite-Chest-Counter",
@@ -25,8 +25,8 @@
   ],
   "scripts": {
     "start": "electron .",
-    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File ./build-manual.ps1",
-    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File ./build-release.ps1"
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-manual.ps1",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-release.ps1"
   },
   "dependencies": {
     "express": "^4.18.2"

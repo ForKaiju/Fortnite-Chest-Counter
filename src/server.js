@@ -10,8 +10,9 @@ const app  = express();
 const PORT = 3333;
 const MINUTE_MS = 60000;
 
-// Works in dev + packaged (electron/packager puts resources beside app.asar)
-const BASE       = process.env.RESOURCE_PATH || __dirname;
+// Works in dev + packaged (electron/packager puts resources beside app.asar).
+// In dev the server lives in src/, so the resource root is one level up.
+const BASE       = process.env.RESOURCE_PATH || path.join(__dirname, '..');
 // user data lives outside the install folder (Program Files isn't writable):
 // main.js passes %APPDATA%\Chest Counter when packaged, taps on first run
 const DATA_DIR   = process.env.USER_DATA_PATH || BASE;

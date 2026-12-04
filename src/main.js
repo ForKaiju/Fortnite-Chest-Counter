@@ -9,6 +9,10 @@ app.setName('Chest Counter');
 app.setAppUserModelId('com.chestcounter.app');
 
 const PORT = 3333;
+// Sources live in src/; the project root is one level up. Dev mode resolves
+// public/, replay-reader/ and the data files against it, packaged builds
+// resolve against resourcesPath.
+const ROOT = path.join(__dirname, '..');
 let mainWindow = null;
 let tray = null;
 let serverStarted = false;
@@ -17,10 +21,10 @@ let serverStarted = false;
 // Packaged builds keep data in %APPDATA%\Chest Counter; dev keeps it beside
 // the sources. Earlier builds wrote into resources/ — migrate those once.
 function dataDir() {
-  return app.isPackaged ? app.getPath('userData') : __dirname;
+  return app.isPackaged ? app.getPath('userData') : ROOT;
 }
 function resourceDir() {
-  return app.isPackaged ? process.resourcesPath : __dirname;
+  return app.isPackaged ? process.resourcesPath : ROOT;
 }
 const DATA_FILES = ['counts.json', 'treasure.json', 'config.json', 'replay-history.json'];
 function migrateLegacyData() {
@@ -83,7 +87,7 @@ function getResourcePath(...parts) {
     // resources are OUTSIDE the asar, in resources/
     return path.join(process.resourcesPath, ...parts);
   }
-  return path.join(__dirname, ...parts);
+  return path.join(ROOT, ...parts);
 }
 
 function startServer() {

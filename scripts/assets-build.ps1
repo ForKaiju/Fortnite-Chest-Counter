@@ -4,7 +4,7 @@
 #  2. chest.png -> public/assets/chest.png (straight copy)
 #  3. chest.png -> alpha-bbox crop, square pad, multi-size ICO -> build/icon.ico
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot
 Add-Type -AssemblyName System.Drawing
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"

@@ -11,9 +11,9 @@
 #   * an explicit skip list guarantees no local data ever reaches a download.
 param([switch]$Full)
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot
 
-& (Join-Path $root 'build-manual.ps1') -Full:$Full
+& (Join-Path $root 'scripts\build-manual.ps1') -Full:$Full
 
 $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
 $outExe  = Join-Path $root 'dist\Chest Counter-win32-x64'

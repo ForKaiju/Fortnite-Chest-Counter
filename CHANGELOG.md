@@ -10,6 +10,7 @@ All notable changes to Chest Counter are documented here.
 
 ### Fixed
 - The rail brand icon keeps its aspect ratio (36 px wide, height auto) instead of being squeezed into a 34 × 34 square.
+- **Repo layout.** The application sources moved to `src/` and the build pipeline to `scripts/`. Nothing changes at runtime — the release zip is the same app.
 - `package-lock.json` carried two dependency entries whose `version` had drifted from their resolved tarball (`es-errors`, `get-intrinsic`); both are back on 1.3.0.
 
 ## [1.4.0] - 2026-12-03

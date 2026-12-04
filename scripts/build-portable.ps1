@@ -12,14 +12,14 @@ param(
     [string]$Zip = ''
 )
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$root = Split-Path $PSScriptRoot
 
 $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
 $release = Join-Path $root 'release'
 if (-not $Zip) { $Zip = Join-Path $release "Chest-Counter-$version-win-x64.zip" }
 if (-not (Test-Path $Zip)) { throw "release zip not found: $Zip (run build-release.ps1 first)" }
 
-$source = Join-Path $root 'portable-sfx.cs'
+$source = Join-Path $root 'scripts\portable-sfx.cs'
 if (-not (Test-Path $source)) { throw "stub source missing: $source" }
 
 # Windows PowerShell 5.1 ships the .NET Framework compiler; no SDK needed.
