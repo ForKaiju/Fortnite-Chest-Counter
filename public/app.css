@@ -662,6 +662,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rg
 .li .right { font-size: 9.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .li.now .right { color: var(--red); }
 .li.next .right { color: var(--gold); }
+.li.special .tagcell { color: var(--gold); }
 
 /* prize rows */
 .prize {

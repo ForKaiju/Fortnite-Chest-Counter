@@ -213,9 +213,15 @@ function renderHourList() {
     const start = Date.parse(w.start);
     const end = Date.parse(w.end);
     const live = now >= start && now < end;
-    const cls = live ? ' now' : (i === 0 ? ' next' : '');
-    const tag = live ? 'live' : (i === 0 ? 'next' : 'soon');
-    return '<div class="li' + cls + '">' +
+    const cls = (live ? ' now' : (i === 0 ? ' next' : '')) + (w.special ? ' special' : '');
+    const tag = live ? 'live' : (w.special ? 'special' : (i === 0 ? 'next' : 'soon'));
+    const trio = w.boosts
+      ? ['goldOutfit', 'shopAccess', 'vehicleDecal']
+          .filter((id) => Number.isFinite(w.boosts[id]))
+          .map((id) => ({ goldOutfit: 'Gold', shopAccess: 'Shop', vehicleDecal: 'Vehicle' }[id] + ' ' + w.boosts[id] + '×'))
+          .join(' · ')
+      : '';
+    return '<div class="li' + cls + '"' + (trio ? ' title="' + esc(trio) + '"' : '') + '>' +
       '<span class="tagcell">' + tag + '</span>' +
       '<span class="grow">' + esc(fmtWhen(start, end)) + '</span>' +
       '<span class="right">' + (live ? 'ends ' + fmtLeft(end - now) : shortLeft(start - now)) + '</span>' +
@@ -285,8 +291,12 @@ function applyHourState(d) {
     const badge = $('thrSchedBadge');
     if (badge) {
       const live = !!d.scheduledHour || !!d.treasureHour;
-      badge.textContent = THR.hourSource === 'override' ? (live ? 'override · live' : 'override') : (live ? 'live now' : 'weekly');
-      badge.className = 'tag' + (live ? ' gold' : '');
+      const special = !!d.hourSpecial;
+      badge.textContent = THR.hourSource === 'override'
+        ? (live ? 'override · live' : 'override')
+        : live ? (special ? 'special · live' : 'live now')
+        : (special ? 'special' : 'weekly');
+      badge.className = 'tag' + (live || special ? ' gold' : '');
     }
     renderHourList();
   }
@@ -327,7 +337,7 @@ function tickHourClock(force) {
     sub.textContent = fmtWhen(start, end);
   }
   if (!force && live !== THR.lastLive) {
-    fetch('/api/state').then((r) => r.json()).then(renderTreasure).catch(() => {});
+    fetch('/api/state').then((r) => r.json()).then((d) => { renderTreasure(d); applyHourState(d); }).catch(() => {});
   }
   THR.lastLive = live;
 
@@ -408,18 +418,23 @@ function renderTreasure(d) {
     else when.textContent = 'not synced yet';
   }
 
-  // the boost trio follows the scraped table too, so a reworked Treasure Hour
-  // never leaves the old 7.5× / 1.5× / 10× printed on the panel
+  // the boost trio belongs to the window on show: live when an hour is
+  // running, otherwise the next one. A Special can print different numbers
+  // than the weekly window, and a tier with no boost shows a dash.
+  const hb = d.hourBoosts || {};
   const boosts = ['goldOutfit', 'shopAccess', 'vehicleDecal']
-    .map((id) => (byId[id] && byId[id].boost) || null);
+    .map((id) => (Number.isFinite(hb[id]) ? hb[id] : (byId[id] && byId[id].boost) || null));
   if (boosts.some(Boolean)) {
     const desc = $('thrBoostDesc');
-    if (desc) desc.textContent = 'Boosted odds (' + boosts.map((b) => (b || '—') + '×').join(' / ') + ')';
+    if (desc) {
+      const prefix = d.hourSpecial ? (d.treasureHour ? 'Special hour live — ' : 'Special hour — ') : '';
+      desc.textContent = prefix + 'Boosted odds (' + boosts.map((b) => (b ? b + '×' : '—')).join(' / ') + ')';
+    }
     const boxes = { mxOutfit: 'goldOutfit', mxShop: 'shopAccess', mxVehicle: 'vehicleDecal' };
     for (const [elId, id] of Object.entries(boxes)) {
       const el = $(elId);
-      const b = byId[id] && byId[id].boost;
-      if (el && b) el.textContent = b + '×';
+      const b = Number.isFinite(hb[id]) ? hb[id] : (byId[id] && byId[id].boost);
+      if (el) el.textContent = b ? b + '×' : '—';
     }
   }
 

@@ -10,9 +10,9 @@
 
 <img src="docs/overlay.png" alt="Total chests overlay" height="150">&nbsp;&nbsp;&nbsp;&nbsp;<img src="docs/overlay-items.png" alt="Treasure items overlay" height="280">
 
-[**â¬‡ Download Chest-Counter-1.5.1-win-x64-portable.exe**](../../releases/latest) Â· Windows 10 / 11 Â· free Â· no install
+[**â¬‡ Download Chest-Counter-1.5.2-win-x64-portable.exe**](../../releases/latest) Â· Windows 10 / 11 Â· free Â· no install
 
-<sub>Prefer the plain folder? [`Chest-Counter-1.5.1-win-x64.zip`](../../releases/latest) Â· building it yourself? [`Chest-Counter-1.5.1-source.zip`](../../releases/latest)</sub>
+<sub>Prefer the plain folder? [`Chest-Counter-1.5.2-win-x64.zip`](../../releases/latest) Â· building it yourself? [`Chest-Counter-1.5.2-source.zip`](../../releases/latest)</sub>
 
 </div>
 
@@ -24,7 +24,7 @@ Chest Counter reads the replay Fortnite saves after each match, counts the chest
 
 ## Quick start
 
-1. Download **[`Chest-Counter-1.5.1-win-x64-portable.exe`](../../releases/latest)** and run it. The first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
+1. Download **[`Chest-Counter-1.5.2-win-x64-portable.exe`](../../releases/latest)** and run it. The first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
    > Windows may warn *"Windows protected your PC"* because the exe is unsigned: *More info â†’ Run anyway*.
 2. Turn replays on in Fortnite â€” ***Settings â†’ Game â†’ Replays â†’ Record Replays: On***.
 3. Play a match. The panel opens on **Live** with the watcher running; the chests appear when the match ends.

@@ -2,7 +2,7 @@
 
 Needs **Node.js 18+**. Two ways in:
 
-- **[`Chest-Counter-1.5.1-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
+- **[`Chest-Counter-1.5.2-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
 - `git clone https://github.com/ForKaiju/Fortnite-Chest-Counter` — same thing, plus history.
 
 ```bash

@@ -2,7 +2,7 @@
 
 Chests are tallied since your last drop for each tier, using Epic's published per-chest odds. The app pulls that table from **[`fortnite.bot/treasure`](https://fortnite.bot/treasure)** when it starts and every six hours. The **Refresh** button on the Treasure tab forces a pull on demand — the tag above the table says where the current numbers came from and when they were synced. If the site cannot be reached, the built-in table below takes over and the tag says so.
 
-| Reward | Base odds | Treasure Hour |
+| Reward | Base odds | Treasure Hour (weekly) |
 |---|---|---|
 | Weekly Gold Outfit | 1 in 1,562,500 | 7.5× |
 | Pirate Shop Access | 1 in 137,500 | 1.5× |
@@ -12,11 +12,13 @@ Chests are tallied since your last drop for each tier, using Epic's published pe
 | Weekly Loading Screen | 1 in 272 | — |
 | Gizmo (any, repeatable) | 1 in 127 | — |
 
+A **Special** hour can print a different trio — 20× / 10× / 10× is one this season — so the three multipliers on the panel always belong to the live or next window, not to a season-wide constant.
+
 <p align="center"><img src="chances.png" alt="Treasure tab" width="620"></p>
 
 ## Treasure Hours
 
-Computed locally, not scraped: this season every window runs **Saturday 21:00–23:00 UTC** and **Sunday 02:00–04:00 UTC** — 9–11 PM and 2–4 AM CET. The countdown, the next four windows and the boosted multipliers all follow that cadence, and the boosted odds switch on by themselves. If Epic announces a one-off window, the Treasure tab has an **Override** field for it.
+The weekly cadence is computed locally: **Saturday 21:00–23:00 UTC** and **Sunday 02:00–04:00 UTC** — 9–11 PM and 2–4 AM CET. Announced one-off and **Special** windows are scraped from the same fortnite.bot page, with the boost trio each one prints, and merged into the same countdown. The next four windows carry their own numbers, the multipliers on the panel follow the live/next window, and the boosted odds switch on by themselves. The **Override** field is still there if something is missing from both lists.
 
 ## Weekly prizes
 

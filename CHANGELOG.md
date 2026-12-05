@@ -2,6 +2,14 @@
 
 All notable changes to Chest Counter are documented here.
 
+## [1.5.2] - 2026-12-05
+
+### Changed
+- **The multiplier trio follows the actual Treasure Hour.** Boosts are per window now: a Special can print 20× / 10× / 10× while the regular weekend windows print 7.5× / 1.5× / 10×. The Treasure tab shows the live window's trio, or the next window's when nothing is running.
+- **Announced Special hours are scraped from fortnite.bot** and merged with the weekly cadence. The countdown, the next-hours list and the odds switch all know about them; a Special row carries a gold tag and a tooltip with its own boosts.
+- A tier the current hour does not boost shows **—** instead of the weekly number.
+- The odds cache stores the announced hours next to the rates, so a restart between pulls keeps the schedule.
+
 ## [1.5.1] - 2026-12-04
 
 ### Added

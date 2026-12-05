@@ -66,6 +66,11 @@ const TREASURE_ITEMS = [
 ];
 
 let treasureHour = false;
+// Weekly Treasure Hours print the same three multipliers every week; the
+// announced/Special windows carry their own trio (see treasure-sync.js).
+const WEEKLY_BOOSTS = Object.fromEntries(
+  TREASURE_ITEMS.filter((it) => it.boost).map((it) => [it.id, it.boost])
+);
 // Manual override: a start time + duration the panel can set when Epic
 // announces a window the weekly schedule doesn't know about. When it is unset
 // (the normal case) the schedule module owns the countdown.
@@ -108,20 +113,60 @@ function overrideWindow(now = Date.now()) {
   return { start, end: start + hourMinutes * MINUTE_MS, source: 'override' };
 }
 
-// what the countdown should point at: a live/future manual override wins,
-// otherwise the weekly schedule (Saturday 19:00 UTC, Sunday 02:00 UTC)
-function hourInfo(now = Date.now()) {
-  const ov = overrideWindow(now);
-  if (ov && ov.end > now) return { ...ov, live: now >= ov.start };
-  if (ov) { nextHourAt = null; saveTreasure(); }   // stale override — drop it
-  const live = schedule.currentWindow(now);
-  if (live) return { start: live.start, end: live.end, source: 'schedule', live: true };
-  const next = schedule.nextWindow(now);
-  return next ? { start: next.start, end: next.end, source: 'schedule', live: false } : null;
+// Every Treasure Hour in [from, to]: announced/Special windows from
+// fortnite.bot plus the weekly cadence. A Special and a weekly window never
+// share a start in practice; if they do, the scraped one wins.
+function windowsBetween(from, to) {
+  const out = [];
+  const seen = new Set();
+  for (const h of treasureSync.hours()) {
+    if (h.start < from || h.start > to) continue;
+    out.push({ start: h.start, end: h.end, boosts: h.boosts, special: !!h.special, source: 'special' });
+    seen.add(h.start);
+  }
+  for (const w of schedule.windowsBetween(from, to)) {
+    if (seen.has(w.start)) continue;
+    out.push({ start: w.start, end: w.end, minutes: w.minutes, boosts: WEEKLY_BOOSTS, special: false, source: 'schedule' });
+  }
+  return out.sort((a, b) => a.start - b.start);
 }
 
-function treasureState() {
+function currentWindow(now = Date.now()) {
+  const from = now - 2 * 24 * 60 * 60 * 1000;
+  return windowsBetween(from, now).find((w) => now >= w.start && now < w.end) || null;
+}
+
+function upcomingWindows(now = Date.now(), count = 4) {
+  const live = currentWindow(now);
+  const list = live ? [live] : [];
+  const to = now + 21 * 24 * 60 * 60 * 1000;
+  for (const w of windowsBetween(now, to)) {
+    if (w.start > now) list.push(w);
+    if (list.length >= count) break;
+  }
+  return list.slice(0, count);
+}
+
+// what the countdown should point at: a live/future manual override wins,
+// otherwise the announced Special or the weekly skipping a past one
+function hourInfo(now = Date.now()) {
+  const ov = overrideWindow(now);
+  if (ov && ov.end > now) {
+    return { ...ov, live: now >= ov.start, boosts: { ...WEEKLY_BOOSTS }, special: false };
+  }
+  if (ov) { nextHourAt = null; saveTreasure(); }   // stale override — drop it
+  const live = currentWindow(now);
+  if (live) return { ...live, live: true };
+  const next = windowsBetween(now, now + 14 * 24 * 60 * 60 * 1000).find((w) => w.start > now) || null;
+  return next ? { ...next, live: false } : null;
+}
+
+function treasureState(info = hourInfo(), active = hourActive()) {
   const week = currentWeek();
+  // the trio belongs to the window being shown: live when one is on, else the
+  // next window. A Special can boost a different set (or omit a tier), so a
+  // missing key means "not boosted this hour", not "use last week's number".
+  const boosts = info && info.boosts ? info.boosts : WEEKLY_BOOSTS;
   // which artwork belongs to each prize slot this week — the pickaxe/back
   // bling and jam track slots change art from week to week
   const artFor = (id) => {
@@ -135,8 +180,8 @@ function treasureState() {
     // fallback so a failed pull never blanks a prize
     const live = treasureSync.oddsFor(it.id);
     const base = live ? live.base : it.odds;
-    const boost = live && live.boost ? live.boost : it.boost;
-    const odds = boost && hourActive() ? base / boost : base;
+    const boost = Number.isFinite(boosts[it.id]) ? boosts[it.id] : null;
+    const odds = boost && active ? base / boost : base;
     // geometric: after n dry chests, expected remaining = 1/p - n
     const expectedLeft = Math.round(odds - treasure.chestsSince[it.id]);
     return {
@@ -158,17 +203,20 @@ function broadcast(event, data) {
   clients = clients.filter(c => { try { c.write(msg); return true; } catch(e) { return false; } });
 }
 
-// manual switch OR a live window (scheduled or overridden) keeps boosted odds on
+// manual switch OR a live window (scheduled, Special, or overridden) keeps
+// boosted odds on
 function hourActive(now = Date.now()) {
   if (treasureHour) return true;
   const ov = overrideWindow(now);
   if (ov && now >= ov.start && now < ov.end) return true;
-  return !!schedule.currentWindow(now);
+  return !!currentWindow(now);
 }
 
 function fullState() {
   const now = Date.now();
   const info = hourInfo(now);
+  const active = hourActive(now);
+  const hourBoosts = { ...(info && info.boosts ? info.boosts : WEEKLY_BOOSTS) };
   const week = currentWeek(now);
   const replay = replayWatcher.status();
   // explicit fields only: the replay history is a full match log and must
@@ -186,19 +234,23 @@ function fullState() {
       lastMatchAt: replay.lastMatchAt,
       last: replay.last,
     },
-    treasureHour: hourActive(now), manualHour: treasureHour,
-    scheduledHour: !!(info && info.live && info.source === 'schedule'),
+    treasureHour: active, manualHour: treasureHour,
+    scheduledHour: !!(info && info.live && info.source !== 'override'),
     hourSource: info ? info.source : null,
+    hourSpecial: !!(info && info.special),
+    hourBoosts,
     nextHourAt: info ? new Date(info.start).toISOString() : null,
     hourEndsAt: info ? new Date(info.end).toISOString() : null,
     hourMinutes,
-    // the next four windows, so the panel can list them without doing the math
-    nextHours: schedule.upcoming(now, 4).map((w) => ({
+    // the next four windows (live first) with their own boost trios
+    nextHours: upcomingWindows(now, 4).map((w) => ({
       start: new Date(w.start).toISOString(),
       end: new Date(w.end).toISOString(),
+      special: !!w.special,
+      boosts: w.boosts,
     })),
     week: { n: week ? week.n : null, name: week ? week.name : null, weeks: TREASURE_WEEKS },
-    treasure: treasureState(),
+    treasure: treasureState(info, active),
     odds: treasureSync.status(),
   };
 }
