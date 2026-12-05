@@ -2,7 +2,7 @@
 
 Needs **Node.js 18+**. Two ways in:
 
-- **[`Chest-Counter-1.4.1-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
+- **[`Chest-Counter-1.5.1-source.zip`](../../releases/latest)** — the whole tracked tree at this release, sources and build scripts, no binaries.
 - `git clone https://github.com/ForKaiju/Fortnite-Chest-Counter` — same thing, plus history.
 
 ```bash
@@ -22,6 +22,19 @@ The single-file portable is the stub in `scripts/portable-sfx.cs` with the relea
 
 It compiles with the `csc.exe` that ships in .NET Framework 4.x, so no SDK is needed. Run `build-release.ps1` first — the portable step only wraps an existing release zip.
 
+## Signing
+
+Both builds call `scripts\sign-exe.ps1` at the end. With no certificate configured the call does nothing and the exe ships unsigned; set a PFX and it signs with SHA-256 and a DigiCert timestamp:
+
+```powershell
+$env:CC_SIGN_PFX  = 'C:\path\to\codesign.pfx'
+$env:CC_SIGN_PASS = 'password'
+.\scripts\build-release.ps1
+.\scripts\build-portable.ps1
+```
+
+The portable is signed after the zip is appended, so the signature covers the whole file. An unsigned exe gets the standard *"Windows protected your PC"* prompt until it builds download reputation; a signed one starts clean once SmartScreen has seen it a few times.
+
 ## Build scripts
 
 All of them live in `scripts\` and resolve the project root themselves, so they run from anywhere:
@@ -31,6 +44,7 @@ All of them live in `scripts\` and resolve the project root themselves, so they 
 | `scripts\build-release.ps1` | App + `release/Chest-Counter-<version>-win-x64.zip`, skips user data files |
 | `scripts\build-portable.ps1` | Wraps that zip into the one-file portable exe |
 | `scripts\build-manual.ps1` | Hands-on build; `-Full` also vendors `cloudflared.exe` |
+| `scripts\sign-exe.ps1` | Optional Authenticode signature when `CC_SIGN_PFX` is set |
 | `scripts\assets-build.ps1` | Regenerates `public/assets/` and `build/icon.ico` from `assets/` |
 
 `scripts\build.bat` runs the manual and release steps in one go; pass `full` to bundle the tunnel binary.

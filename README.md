@@ -10,9 +10,9 @@
 
 <img src="docs/overlay.png" alt="Total chests overlay" height="150">&nbsp;&nbsp;&nbsp;&nbsp;<img src="docs/overlay-items.png" alt="Treasure items overlay" height="280">
 
-[**⬇ Download Chest-Counter-1.5.0-win-x64-portable.exe**](../../releases/latest) · Windows 10 / 11 · free · no install
+[**â¬‡ Download Chest-Counter-1.5.1-win-x64-portable.exe**](../../releases/latest) Â· Windows 10 / 11 Â· free Â· no install
 
-<sub>Prefer the plain folder? [`Chest-Counter-1.5.0-win-x64.zip`](../../releases/latest) · building it yourself? [`Chest-Counter-1.5.0-source.zip`](../../releases/latest)</sub>
+<sub>Prefer the plain folder? [`Chest-Counter-1.5.1-win-x64.zip`](../../releases/latest) Â· building it yourself? [`Chest-Counter-1.5.1-source.zip`](../../releases/latest)</sub>
 
 </div>
 
@@ -24,12 +24,12 @@ Chest Counter reads the replay Fortnite saves after each match, counts the chest
 
 ## Quick start
 
-1. Download **[`Chest-Counter-1.5.0-win-x64-portable.exe`](../../releases/latest)** and run it. The first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
-   > Windows may warn *"Windows protected your PC"* because the exe is unsigned: *More info → Run anyway*.
-2. Turn replays on in Fortnite — ***Settings → Game → Replays → Record Replays: On***.
+1. Download **[`Chest-Counter-1.5.1-win-x64-portable.exe`](../../releases/latest)** and run it. The first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable` (once, about ten seconds) and starts it. No installer, no admin, nothing to unzip.
+   > Windows may warn *"Windows protected your PC"* because the exe is unsigned: *More info â†’ Run anyway*.
+2. Turn replays on in Fortnite â€” ***Settings â†’ Game â†’ Replays â†’ Record Replays: On***.
 3. Play a match. The panel opens on **Live** with the watcher running; the chests appear when the match ends.
-4. Leave it running. It lives in the system tray — closing the window does not stop the counter.
-5. Future versions install from inside the app: **Settings → Updates** checks GitHub, shows the new version, and **Update & restart** replaces the files and reopens. The top bar carries the same state on every tab — *Up to date*, *Update available*, or the download percentage — so you never have to open Settings to check. Your counters and history are untouched.
+4. Leave it running. It lives in the system tray â€” closing the window does not stop the counter.
+5. Future versions install from inside the app: **Settings â†’ Updates** checks GitHub, shows the new version, and **Update & restart** replaces the files and reopens. The top bar carries the same state on every tab â€” *Up to date*, *Update available*, or the download percentage â€” so you never have to open Settings to check. Your counters and history are untouched.
 
 <p align="center"><img src="docs/home.png" alt="Live tab" width="620"></p>
 
@@ -46,11 +46,11 @@ Four tabs: **Live**, **Treasure**, **Overlays** and **Settings**. The header sho
 
 ## Counting
 
-The replay is the only detector. Fortnite writes a `.replay` after every match; the app parses it in a separate process and credits each chest the recording player opened or broke — once, at the end of the match.
+The replay is the only detector. Fortnite writes a `.replay` after every match; the app parses it in a separate process and credits each chest the recording player opened or broke â€” once, at the end of the match.
 
 - **No game access.** No process handle, no memory read, no injection, no DLL, no driver, no input automation.
 - **No double counting.** `replay-history.json` remembers every file already read.
-- **Nothing sent anywhere.** No account, no login, no telemetry. Outbound requests are the public odds table, the prize artwork, and — only if you switch it on — the TikTok tunnel.
+- **Nothing sent anywhere.** No account, no login, no telemetry. Outbound requests are the public odds table, the prize artwork, and â€” only if you switch it on â€” the TikTok tunnel.
 - **Loopback only.** The local server binds `127.0.0.1`, so nothing on your LAN can reach it.
 
 Because the replay is only complete when the match ends, the count lands a few seconds after the match. **Rescan** re-reads the folder on demand.
@@ -73,7 +73,7 @@ Built by [ForKaiju](https://github.com/ForKaiju), and this list is deliberately 
 | Who | What they did |
 |---|---|
 | [ForKaiju](https://github.com/ForKaiju) | The idea, the requirements, every decision that shaped the app, and all the testing against a real client. |
-| **Claude** (Anthropic) | Pair-programmed the application with ForKaiju — the Electron shell, the server, the replay audit, the bridges, and the writing of this documentation. |
+| **Claude** (Anthropic) | Pair-programmed the application with ForKaiju â€” the Electron shell, the server, the replay audit, the bridges, and the writing of this documentation. |
 | **Deepseek** (OpenCode agent) | Ran those pair sessions: wrote and reviewed the code, verified the watcher and the bridge with real replays, packaged and audited the release zip. |
 
 Third-party, all of it vendored or downloaded rather than reimplemented:
@@ -89,6 +89,6 @@ Prize artwork and the treasure schedule come from [fortnite.bot](https://fortnit
 
 ## License
 
-[MIT](LICENSE) — use it, fork it, ship it. Just keep the copyright notice.
+[MIT](LICENSE) â€” use it, fork it, ship it. Just keep the copyright notice.
 
 This project is not affiliated with, endorsed by or sponsored by Epic Games. Fortnite is a trademark of Epic Games, Inc.

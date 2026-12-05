@@ -1,11 +1,20 @@
-**Download `Chest-Counter-1.5.0-win-x64-portable.exe` and run it.** That is the whole setup — the first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable`, once, and starts it. No installer, no admin, nothing to unzip. Your totals, settings and replay history are kept when you upgrade.
+**Download `Chest-Counter-1.5.1-win-x64-portable.exe` and run it.** That is the whole setup — the first launch unpacks the app into `%LOCALAPPDATA%\Chest Counter Portable`, once, and starts it. No installer, no admin, nothing to unzip. Your totals, settings and replay history are kept when you upgrade.
 
-## What's new in 1.5.0
+## What's new in 1.5.1
 
-- **The app updates itself.** Settings → Updates checks GitHub for the newest release when Chest Counter starts and every six hours after that. When one is waiting, the card offers **Update & restart**: the app downloads the release zip, checks its SHA-256 against the published `SHA256SUMS.txt`, replaces its own files and reopens on the new version. Your counters, treasure progress and replay history live in `%APPDATA%\Chest Counter` and are not touched.
-- **An update strip on every tab.** The top bar now carries the update state next to the Replays chip — **Up to date**, **Update available**, the download percentage, or a plain error — so you never have to open Settings to know where you stand. Click it to jump to the Updates card; **What's new** opens the release notes over the app.
-- **A manual check is one click.** **Check now** on the card, or **Check for Updates** in the tray menu.
-- **Nothing installs without you.** The check is silent; the download and the swap only happen when you press the button. If the hash does not match, the download is thrown away and nothing changes.
+- **The update state lives in the top bar now.** Every tab shows it beside the Replays chip — **Up to date**, **Update available**, the download percentage, or a plain error — along with the running version and when it last checked. Click it and the app jumps to Settings → Updates and flashes the card. While a download runs the strip shows how many megabytes are in and roughly how long is left.
+- **Release notes open inside the app.** **Release notes** sits right after the state text; press it and the published notes for that version appear in a window over the panel, with the version and the publish date.
+- **The notes open once by themselves** the first time you launch a new version, so an update does not arrive silently.
+- **Undo instead of a confirm dialog.** **Reset today** and **Reset all** take effect immediately and offer **Undo** for seven seconds — the old totals come back untouched.
+- **Rail labels on hover**, instantly, instead of the slow native tooltip.
+- **A tray balloon** tells you when a new version lands while the panel is closed. Press **Update** whenever you open it.
+
+## Small things fixed
+
+- The Settings rail icon is the standard gear now. The old one was a circle with rays and read as a brightness control.
+- Treasure is a chest instead of a star.
+- The app runs one fewer background process: the GPU and the crash handler moved into the main process and Chromium's spare renderer is off. Four processes became three.
+- Both exes carry proper version information — product, company, copyright, original filename — and an `asInvoker` manifest, so Windows sees a normal desktop app rather than an anonymous binary. Builds can also be Authenticode-signed from `scripts\sign-exe.ps1` when a certificate is configured.
 
 ## Still in
 
@@ -23,10 +32,14 @@ Turn replays on in Fortnite first: **Settings → Game → Replays → Record Re
 
 ## Files on this release
 
-- `Chest-Counter-1.5.0-win-x64-portable.exe` — one file, easiest setup, self-extracting.
-- `Chest-Counter-1.5.0-win-x64.zip` — the plain app folder, if you would rather unzip it yourself.
-- `Chest-Counter-1.5.0-source.zip` — the full source tree at this release.
+- `Chest-Counter-1.5.1-win-x64-portable.exe` — one file, easiest setup, self-extracting.
+- `Chest-Counter-1.5.1-win-x64.zip` — the plain app folder, if you would rather unzip it yourself.
+- `Chest-Counter-1.5.1-source.zip` — the full source tree at this release.
 - `SHA256SUMS.txt` — the hashes the in-app updater checks before it installs anything.
+
+## Version numbers
+
+Patch releases are fixes and interface work. A minor bump is a feature the app did not have before. That is why this one is 1.5.1 and not 1.6.0 — the updater, the counting and the overlays are unchanged.
 
 ## Notes
 

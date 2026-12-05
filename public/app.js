@@ -39,13 +39,28 @@ switchTab((() => { try { return localStorage.getItem('fct.tab') || 'live'; } cat
 
 // ── toast ───────────────────────────────────────────────────────────────────
 
-function toast(msg, cls) {
+function toast(msg, cls, action) {
   const t = $('toast');
   if (!t) return;
+  clearTimeout(t._h);
   t.textContent = msg;
   t.className = 'show ' + (cls || '');
-  clearTimeout(t._h);
-  t._h = setTimeout(() => { t.className = ''; }, 2400);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-act';
+    b.textContent = action.label;
+    b.addEventListener('click', () => {
+      clearTimeout(t._h);
+      t.className = '';
+      action.fn();
+    });
+    t.appendChild(b);
+    t.classList.add('has-act');
+    t._h = setTimeout(() => { t.className = ''; }, action.ms || 6000);
+  } else {
+    t._h = setTimeout(() => { t.className = ''; }, 2400);
+  }
 }
 
 // ── counters + hero animation ───────────────────────────────────────────────
@@ -693,6 +708,7 @@ function renderUpdate(s) {
   if (!s) return;
   updState = s;
   renderUpdateStrip(s);
+  maybeShowNotes(s);
 
   const tag = $('updTag'), cur = $('updCurrent'), desc = $('updDesc');
   const wrap = $('updProgressWrap'), bar = $('updProgressBar');
@@ -767,6 +783,17 @@ function relChecked(ts) {
   return 'checked ' + Math.round(h / 24) + 'd ago';
 }
 
+function fmtMb(bytes) {
+  if (!bytes) return '0';
+  return String(Math.round(bytes / (1024 * 1024)));
+}
+
+function fmtEta(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return '';
+  if (sec < 60) return Math.max(1, Math.round(sec)) + 's';
+  return Math.round(sec / 60) + 'm';
+}
+
 function renderUpdateStrip(s) {
   const strip = $('updStrip');
   if (!strip || !s) return;
@@ -781,6 +808,7 @@ function renderUpdateStrip(s) {
   strip.classList.toggle('available', s.status === 'available');
   strip.classList.toggle('error', s.status === 'error');
   strip.classList.toggle('busy', s.status === 'downloading' || s.status === 'installing');
+  strip.classList.toggle('has-notes', !!s.url);
 
   const map = {
     dev:         ['Dev build', ''],
@@ -797,12 +825,20 @@ function renderUpdateStrip(s) {
   if (dot) dot.className = 'updstrip-dot' + (dotCls ? ' ' + dotCls : '');
 
   if (ver) {
-    if (s.status === 'available' && s.latest) ver.textContent = 'v' + s.current + ' → v' + s.latest;
+    if (s.status === 'downloading') ver.textContent = (s.progress || 0) + '%';
+    else if (s.status === 'installing') ver.textContent = '100%';
+    else if (s.status === 'available' && s.latest) ver.textContent = 'v' + s.current + ' → v' + s.latest;
     else ver.textContent = s.current ? 'v' + s.current : '';
   }
 
   if (time) {
-    if (s.status === 'downloading' || s.status === 'installing') time.textContent = (s.progress || 0) + '%';
+    if (s.status === 'downloading') {
+      const parts = [];
+      if (s.totalBytes) parts.push(fmtMb(s.received) + ' / ' + fmtMb(s.totalBytes) + ' MB');
+      const eta = s.bytesPerSec ? fmtEta((s.totalBytes - s.received) / s.bytesPerSec) : '';
+      if (eta) parts.push(eta);
+      time.textContent = parts.join(' · ');
+    } else if (s.status === 'installing') time.textContent = 'restarting';
     else if (s.status === 'dev') time.textContent = '';
     else time.textContent = s.checkedAt ? relChecked(s.checkedAt) : '';
   }
@@ -816,7 +852,7 @@ function renderUpdateStrip(s) {
   }
   if (notes) {
     notes.hidden = !s.url;
-    notes.textContent = newer ? "What's new" : 'Release notes';
+    notes.textContent = 'Release notes';
   }
 
   strip.title = s.status === 'error' ? (s.error || 'Update check failed')
@@ -888,6 +924,23 @@ function openNotes() {
   if (body) body.innerHTML = renderNotes(s.notes) || '<p>No release notes were published with this build.</p>';
   if (inst) inst.hidden = !(newer && s.canInstall);
   back.hidden = false;
+}
+
+// First launch on a new version opens that release's notes once. A fresh
+// install has no stored version, so nothing pops on day one.
+let notesShown = false;
+function maybeShowNotes(s) {
+  if (notesShown || !s || !s.current) return;
+  if (s.status !== 'current' || !s.notes) return;
+  let last = null;
+  try { last = localStorage.getItem('fct.lastVersion'); } catch (e) { return; }
+  try { localStorage.setItem('fct.lastVersion', s.current); } catch (e) {}
+  if (!last || last === s.current) return;
+  notesShown = true;
+  setTimeout(() => {
+    openNotes();
+    toast('updated to v' + s.current, 'ok');
+  }, 900);
 }
 
 function closeNotes() {
@@ -1061,12 +1114,29 @@ async function doAdj() {
 }
 
 async function doReset(field) {
-  const msg = field === 'all' ? 'Reset the total and today to zero?' : 'Reset today to zero?';
-  if (!confirm(msg)) return;
-  await fetch('/api/reset', {
+  const prev = lastState ? { total: lastState.total, today: lastState.today } : null;
+  const r = await fetch('/api/reset', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ field }),
+  }).then((x) => x.json()).catch(() => null);
+  if (!r) { toast('reset failed - the server is not answering', 'err'); return; }
+
+  const put = (f, v) => fetch('/api/set', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ field: f, value: v }),
   }).catch(() => {});
+
+  const undo = prev && {
+    label: 'Undo',
+    ms: 7000,
+    fn: async () => {
+      if (field === 'all' || field === 'total') await put('total', prev.total);
+      if (field === 'all' || field === 'today') await put('today', prev.today);
+      toast('restored', 'ok');
+    },
+  };
+
+  toast(field === 'all' ? 'total and today reset to zero' : 'today reset to zero', 'ok', undo);
 }
 
 function flashConf(id) {

@@ -61,10 +61,17 @@ $rcedit = Get-ChildItem (Join-Path $root 'node_modules\rcedit') -Recurse -Filter
 & $rcedit $exe --set-icon (Join-Path $root 'build\icon.ico') `
   --set-version-string 'FileDescription' 'Chest Counter' `
   --set-version-string 'ProductName' 'Chest Counter' `
-  --set-version-string 'CompanyName' 'ChestCounter' `
+  --set-version-string 'CompanyName' 'ForKaiju' `
+  --set-version-string 'LegalCopyright' 'Copyright (c) 2026 ForKaiju' `
+  --set-version-string 'OriginalFilename' 'Chest Counter.exe' `
+  --set-version-string 'InternalName' 'ChestCounter' `
+  --application-manifest (Join-Path $root 'scripts\app.manifest') `
   --set-file-version $version `
   --set-product-version $version
 if ($LASTEXITCODE -ne 0) { throw "rcedit failed with code $LASTEXITCODE" }
+
+# optional Authenticode signature; unsigned when no cert is configured
+& (Join-Path $root 'scripts\sign-exe.ps1') -Path $exe
 
 $size = [math]::Round(((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "BUILD OK ($version, $size MB) -> $exe"

@@ -32,6 +32,9 @@ const state = {
   publishedAt: null,
   url: null,
   progress: 0,
+  received: 0,
+  totalBytes: 0,
+  bytesPerSec: 0,
   error: null,
   checkedAt: null,
   canInstall: false,
@@ -156,6 +159,8 @@ async function downloadAsset(asset) {
   const total = Number(res.headers.get('content-length')) || asset.size || 0;
   let done = 0;
   let lastEmit = 0;
+  const startedAt = Date.now();
+  setState({ status: 'downloading', progress: 0, received: 0, totalBytes: total, bytesPerSec: 0 });
 
   const out = fs.createWriteStream(dest);
   const reader = res.body.getReader();
@@ -170,7 +175,14 @@ async function downloadAsset(asset) {
       const now = Date.now();
       if (now - lastEmit > 200) {
         lastEmit = now;
-        setState({ status: 'downloading', progress: total ? Math.min(99, Math.round((done / total) * 100)) : 0 });
+        const secs = Math.max(0.25, (now - startedAt) / 1000);
+        setState({
+          status: 'downloading',
+          progress: total ? Math.min(99, Math.round((done / total) * 100)) : 0,
+          received: done,
+          totalBytes: total,
+          bytesPerSec: Math.round(done / secs),
+        });
       }
     }
   } finally {
@@ -207,10 +219,12 @@ function run(file, args) {
 
 function writeSwapScript({ src, dst, exeName }) {
   const script = path.join(WORK_DIR, 'apply-update.cmd');
-  // Wait for this process to exit with PowerShell, not `tasklist | find`:
-  // find.exe can block forever on an inherited pipe once the app is gone.
+  // Wait for this process to exit with PowerShell. Cmd builtins keep their
+  // handles, but tasklist run from a hidden detached console can complete with
+  // no output, so the old tasklist probe is not trustworthy.
   const wait = `powershell -NoProfile -ExecutionPolicy Bypass -Command ` +
-    `"$end=(Get-Date).AddSeconds(180); while ((Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 400 }"`;
+    `"$p=Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue; ` +
+    `if ($p) { $p.WaitForExit(180000) | Out-Null }"`;
   const body = [
     '@echo off',
     'setlocal',
@@ -253,7 +267,7 @@ async function install({ installDir, exeName }) {
     const { zip, sums } = pickAssets(release);
     if (!zip) throw new Error('This release has no Windows zip asset');
 
-    setState({ status: 'downloading', progress: 0, error: null });
+    setState({ status: 'downloading', progress: 0, received: 0, totalBytes: 0, bytesPerSec: 0, error: null });
     const file = await downloadAsset(zip);
 
     // verify against the release's own checksum list before touching the install

@@ -36,6 +36,30 @@ $outExe  = Join-Path $release "Chest-Counter-$version-win-x64-portable.exe"
 
 try {
     $icon = Join-Path $root 'build\icon.ico'
+    $manifest = Join-Path $root 'scripts\app.manifest'
+
+    # Real version resources and a manifest. An unsigned exe with no company,
+    # no product name and no requestedExecutionLevel is the exact shape
+    # SmartScreen and Defender heuristics score as a dropper.
+    $asmInfo = Join-Path $work 'AssemblyInfo.cs'
+    $parts = $version.Split('.')
+    while ($parts.Count -lt 4) { $parts += '0' }
+    $asmVer = ($parts[0..3] -join '.')
+    @"
+using System.Reflection;
+[assembly: AssemblyTitle("Chest Counter")]
+[assembly: AssemblyDescription("Chest Counter portable - one file, unpacks to %LOCALAPPDATA% and runs")]
+[assembly: AssemblyProduct("Chest Counter")]
+[assembly: AssemblyCompany("ForKaiju")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 ForKaiju")]
+[assembly: AssemblyTrademark("")]
+[assembly: AssemblyConfiguration("Release")]
+[assembly: AssemblyVersion("$asmVer")]
+[assembly: AssemblyFileVersion("$asmVer")]
+[assembly: AssemblyInformationalVersion("$version")]
+[assembly: System.Runtime.InteropServices.ComVisible(false)]
+"@ | Set-Content -Path $asmInfo -Encoding UTF8
+
     $cscArgs = @(
         '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
         ('/out:"' + $stub + '"'),
@@ -46,6 +70,8 @@ try {
         '/reference:System.IO.Compression.FileSystem.dll'
     )
     if (Test-Path $icon) { $cscArgs += ('/win32icon:"' + $icon + '"') }
+    if (Test-Path $manifest) { $cscArgs += ('/win32manifest:"' + $manifest + '"') }
+    $cscArgs += ('"' + $asmInfo + '"')
     $cscArgs += ('"' + $source + '"')
 
     & $csc @cscArgs
@@ -69,6 +95,10 @@ try {
     }
 
     $mb = [math]::Round((Get-Item $outExe).Length / 1MB, 1)
+
+    # sign the finished file, not the stub: the signature covers the payload
+    & (Join-Path $root 'scripts\sign-exe.ps1') -Path $outExe
+
     $hash = (Get-FileHash $outExe -Algorithm SHA256).Hash.ToLower()
     Write-Host "PORTABLE OK -> $outExe ($mb MB)"
     Write-Host "sha256 $hash"

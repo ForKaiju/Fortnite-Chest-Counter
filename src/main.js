@@ -8,6 +8,13 @@ const fs = require('fs');
 app.setName('Chest Counter');
 app.setAppUserModelId('com.chestcounter.app');
 
+// Fewer helper processes. The panel is a static page with a counter on it, so
+// the GPU and the crash handler ride in the main process and Chromium skips
+// its spare renderer — three processes that bought this app nothing.
+app.commandLine.appendSwitch('in-process-gpu');
+app.commandLine.appendSwitch('disable-breakpad');
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
+
 const PORT = 3333;
 // Sources live in src/; the project root is one level up. Dev mode resolves
 // public/, replay-reader/ and the data files against it, packaged builds
@@ -91,7 +98,23 @@ function installInfo() {
   const exe = app.getPath('exe');
   return { installDir: path.dirname(exe), exeName: path.basename(exe) };
 }
+let lastBalloonVersion = null;
+function notifyUpdate(version) {
+  if (!tray || !version) return;
+  try {
+    tray.displayBalloon({
+      iconType: 'info',
+      title: 'Chest Counter ' + version + ' is available',
+      content: 'Open the panel and press Update - it installs and restarts itself.',
+    });
+  } catch (e) { /* balloons unavailable on this shell */ }
+}
+
 function sendUpdateState(s) {
+  if (s && s.status === 'available' && s.latest && s.latest !== lastBalloonVersion) {
+    lastBalloonVersion = s.latest;
+    notifyUpdate(s.latest);
+  }
   if (!mainWindow) return;
   try { mainWindow.webContents.send('update-state', s); } catch (e) { /* window closing */ }
 }
